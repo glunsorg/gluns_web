@@ -61,6 +61,12 @@ collaboration.
 
 The Payload admin panel is available at `/admin`.
 
+## Azure deployment
+
+The GitHub Actions deployment workflows deploy to the `gluns-app` Production
+slot using an App Service publish profile. Add the profile downloaded from the
+Azure portal as the repository Actions secret `AZURE_WEBAPP_PUBLISH_PROFILE`.
+
 ## Useful commands
 
 ```bash
