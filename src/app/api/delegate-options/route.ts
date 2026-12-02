@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { getOwnedRegistration, getRouteUser } from '@/lib/routeAuth'
 
 function relationshipId(value: unknown): string | number | undefined {
   if (value == null) return undefined
@@ -12,6 +13,9 @@ function relationshipId(value: unknown): string | number | undefined {
 
 export async function GET(request: Request) {
   const payload = await getPayload({ config })
+  const user = await getRouteUser(payload, request)
+  if (!user) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
+
   const searchParams = new URL(request.url).searchParams
   const organId = searchParams.get('organId')
   const registrationId = searchParams.get('registrationId')
@@ -30,11 +34,27 @@ export async function GET(request: Request) {
       return NextResponse.json({ message: 'Registration is required.' }, { status: 400 })
     }
 
-    const registration = await payload.findByID({
-      collection: 'registrations',
-      id: Number(registrationId),
-      depth: 0,
-    })
+    if (!/^\d+$/.test(registrationId)) {
+      return NextResponse.json({ message: 'Invalid registration.' }, { status: 400 })
+    }
+
+    const registration = await getOwnedRegistration(payload, user, registrationId)
+    if (!registration) {
+      return NextResponse.json({ message: 'Registration not found.' }, { status: 404 })
+    }
+    if (delegateId) {
+      const delegate = await payload
+        .findByID({
+          collection: 'delegates',
+          id: Number(delegateId),
+          depth: 0,
+        })
+        .catch(() => null)
+      if (!delegate || String(relationshipId(delegate.registration)) !== String(registration.id)) {
+        return NextResponse.json({ message: 'Delegate not found.' }, { status: 404 })
+      }
+    }
+
     const eventId =
       typeof registration.event === 'object' ? registration.event.id : registration.event
 

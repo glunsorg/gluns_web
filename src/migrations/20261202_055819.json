@@ -3505,12 +3505,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "committee_photo_id": {
-          "name": "committee_photo_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "slug": {
           "name": "slug",
           "type": "varchar",
@@ -3557,21 +3551,6 @@
           "columns": [
             {
               "expression": "organ_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "committees_committee_photo_idx": {
-          "name": "committees_committee_photo_idx",
-          "columns": [
-            {
-              "expression": "committee_photo_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3650,19 +3629,6 @@
           "tableTo": "organs",
           "columnsFrom": [
             "organ_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "committees_committee_photo_id_media_id_fk": {
-          "name": "committees_committee_photo_id_media_id_fk",
-          "tableFrom": "committees",
-          "tableTo": "media",
-          "columnsFrom": [
-            "committee_photo_id"
           ],
           "columnsTo": [
             "id"
@@ -3879,6 +3845,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "slug": {
+          "name": "slug",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "image_id": {
+          "name": "image_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "code": {
           "name": "code",
           "type": "varchar",
@@ -3915,6 +3899,36 @@
         }
       },
       "indexes": {
+        "organs_slug_idx": {
+          "name": "organs_slug_idx",
+          "columns": [
+            {
+              "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organs_image_idx": {
+          "name": "organs_image_idx",
+          "columns": [
+            {
+              "expression": "image_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "organs_updated_at_idx": {
           "name": "organs_updated_at_idx",
           "columns": [
@@ -3961,7 +3975,21 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "organs_image_id_media_id_fk": {
+          "name": "organs_image_id_media_id_fk",
+          "tableFrom": "organs",
+          "tableTo": "media",
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -7458,6 +7486,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "84b1f492-4603-4ff1-b111-124692a366b4",
+  "id": "5d4e46be-4a0b-4a7e-b21c-3de20ee5a475",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

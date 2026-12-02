@@ -99,6 +99,29 @@ export async function createRegistration({
     )
   }
 
+  // One registration record per account and event. This makes the public
+  // event CTA safe to revisit and prevents duplicate school/student records.
+  const existingRegistration = await payload.find({
+    collection: 'registrations',
+    where: {
+      and: [
+        { event: { equals: normalizeId(eventId) } },
+        { registeredBy: { equals: normalizeId(userId) } },
+      ],
+    },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  if (existingRegistration.docs[0]) {
+    if (existingRegistration.docs[0].registrationState === 'cancelled') {
+      throw new RegistrationAvailabilityError(
+        'A previous registration for this event was cancelled. Please contact the GLUNS secretariat for assistance.',
+      )
+    }
+    return existingRegistration.docs[0]
+  }
+
   const registrationNumber = await generateRegistrationNumber(payload)
 
   const data: any = {

@@ -9,6 +9,7 @@ import { Calendar, MapPin } from 'lucide-react'
 import { FaMoneyBillTransfer } from 'react-icons/fa6'
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import { getEventRegistrationState, getEventRegistrationLabel } from '@/lib/eventRegistration'
 
 export async function generateMetadata({
   params,
@@ -112,6 +113,8 @@ export default async function CommitteePage({ params }: { params: Promise<{ slug
   })
 
   const events = docs[0]
+  const registrationState = getEventRegistrationState(events)
+  const registrationLabel = getEventRegistrationLabel(registrationState)
   const dateOptions: Intl.DateTimeFormatOptions = {
     year: 'numeric',
     month: 'long',
@@ -204,13 +207,23 @@ export default async function CommitteePage({ params }: { params: Promise<{ slug
               </div>
             )}
           </div>
-          <div className="flex justify-center mt-8 md:mt-12">
-            <Link
-              href="/registration"
-              className="bg-[#104179] text-[#fffff6] px-6 py-2 text-lg font-semibold hover:bg-[#85c226] hover:text-white transition-all duration-300"
-            >
-              Register Now
-            </Link>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 md:mt-12">
+            {registrationState === 'open' ? (
+              <Link
+                href={`/registration?event=${encodeURIComponent(events.slug || slug)}`}
+                className="bg-[#104179] px-6 py-3 text-lg font-semibold text-[#fffff6] transition-all duration-300 hover:bg-[#85c226] hover:text-white"
+              >
+                Register for this event
+              </Link>
+            ) : (
+              <span
+                aria-live="polite"
+                className="inline-flex cursor-not-allowed items-center border border-gray-300 bg-gray-100 px-6 py-3 text-lg font-semibold text-gray-600"
+              >
+                {registrationLabel}
+              </span>
+            )}
+            <p className="text-sm font-medium text-[#104179]/70">{registrationLabel}</p>
           </div>
         </div>
       </div>

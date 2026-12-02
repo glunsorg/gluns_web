@@ -56,6 +56,7 @@ const corsOrigins = [
   process.env.NEXT_PUBLIC_FRONTEND_URL,
   'https://gluns-web.vercel.app',
   'http://localhost:3000',
+  'https://www.gluns.org',
 ].filter((origin): origin is string => Boolean(origin))
 
 export default buildConfig({

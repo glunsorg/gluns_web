@@ -6,7 +6,7 @@ import SignUpForm from './forms/SignUpForm'
 
 type AuthView = 'signin' | 'signup'
 
-export default function RegistrationForms() {
+export default function RegistrationForms({ eventSlug = '' }: { eventSlug?: string }) {
   const [activeView, setActiveView] = useState<AuthView>('signin')
 
   return (
@@ -39,9 +39,9 @@ export default function RegistrationForms() {
       </div>
 
       {activeView === 'signin' ? (
-        <SignInForm onSwitchToSignUp={() => setActiveView('signup')} />
+        <SignInForm eventSlug={eventSlug} onSwitchToSignUp={() => setActiveView('signup')} />
       ) : (
-        <SignUpForm onSwitchToSignIn={() => setActiveView('signin')} />
+        <SignUpForm eventSlug={eventSlug} onSwitchToSignIn={() => setActiveView('signin')} />
       )}
     </main>
   )

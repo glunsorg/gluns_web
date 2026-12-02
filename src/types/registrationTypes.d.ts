@@ -40,6 +40,7 @@ export interface Registration {
 export interface EventOption {
   id: number | string
   title: string
+  slug?: string
   subtitle?: string
   venue?: string
   date?: string

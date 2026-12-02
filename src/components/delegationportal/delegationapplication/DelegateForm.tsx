@@ -56,9 +56,10 @@ export default function DelegateForm({
   onClose,
   onSaved,
   registrationId,
-  batchId, // 1. Fixed: destructure batchId from props
+  batchId,
+  isIndividual,
 }: Props) {
-  const { setUser } = useAuthStore()
+  const { setUser, user } = useAuthStore()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -101,10 +102,10 @@ export default function DelegateForm({
         })
       } else {
         setFormData({
-          fullName: '',
+          fullName: isIndividual ? (user?.fullName ?? '') : '',
           gender: '',
           gradeLevel: '',
-          email: '',
+          email: isIndividual ? (user?.email ?? '') : '',
           phoneNumber: '',
           organ: '',
           committee: '',
@@ -112,7 +113,7 @@ export default function DelegateForm({
       }
       setError(null)
     }
-  }, [delegate, open, registrationId])
+  }, [delegate, open, registrationId, isIndividual, user?.fullName, user?.email])
 
   // Load organs and committees ONCE when the dialog opens. Picking an organ
   // then just filters the committees locally, so there is no second request
@@ -280,7 +281,8 @@ export default function DelegateForm({
                 <Input
                   id="fullName"
                   name="fullName"
-                  value={formData.fullName} // Using fullName for the input
+                  value={formData.fullName}
+                  readOnly={isIndividual}
                   onChange={handleChange}
                   placeholder="Enter the delegate's full name"
                   required
@@ -333,6 +335,7 @@ export default function DelegateForm({
                   name="email"
                   type="email"
                   value={formData.email}
+                  readOnly={isIndividual}
                   onChange={handleChange}
                   placeholder="Enter the delegate's email"
                   required

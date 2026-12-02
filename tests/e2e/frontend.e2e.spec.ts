@@ -1,20 +1,17 @@
-import { test, expect, Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
-test.describe('Frontend', () => {
-  let page: Page
-
-  test.beforeAll(async ({ browser }, testInfo) => {
-    const context = await browser.newContext()
-    page = await context.newPage()
+test.describe('GLUNS public website', () => {
+  test('loads the GLUNS homepage instead of the starter template', async ({ page }) => {
+    await page.goto('/')
+    await expect(page).toHaveTitle(/GLUNS/i)
+    await expect(page.locator('body')).toContainText(
+      /Global Leaders United Nations Symposium|GLUNS/i,
+    )
   })
 
-  test('can go on homepage', async ({ page }) => {
-    await page.goto('http://localhost:3000')
-
-    await expect(page).toHaveTitle(/Payload Blank Template/)
-
-    const heading = page.locator('h1').first()
-
-    await expect(heading).toHaveText('Welcome to your new project.')
+  test('registration page is reachable with an event context', async ({ page }) => {
+    await page.goto('/registration?event=sample-event')
+    await expect(page).toHaveURL(/\/registration\?event=sample-event/)
+    await expect(page.locator('body')).toContainText(/Sign in|Sign up/i)
   })
 })

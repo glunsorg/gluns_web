@@ -66,6 +66,11 @@ export const metadata = {
   ],
 }
 
-export default function DelegationPortalPage() {
-  return <DelegationApplication />
+export default async function DelegationPortalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ event?: string }>
+}) {
+  const { event } = await searchParams
+  return <DelegationApplication initialEventSlug={event ?? ''} />
 }

@@ -16,7 +16,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TYPE "public"."enum_trainers_gender" AS ENUM('male', 'female');
   CREATE TYPE "public"."enum_registration_batches_batch_state" AS ENUM('draft', 'pending_payment', 'partially_paid', 'paid', 'cancelled');
   CREATE TYPE "public"."enum_organs_organ_type" AS ENUM('committee_based', 'court', 'commission', 'other');
-  CREATE TYPE "public"."enum_institutions_institution_type" AS ENUM('school', 'university', 'organization');
   CREATE TYPE "public"."enum_forms_confirmation_type" AS ENUM('message', 'redirect');
   CREATE TABLE "users_roles" (
   	"order" integer NOT NULL,
@@ -135,6 +134,9 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"registration_id" integer NOT NULL,
   	"batch_id" integer NOT NULL,
   	"institution_id" integer,
+  	"institution_name" varchar,
+  	"organ_id" integer,
+  	"committee_id" integer,
   	"delegate_state" "enum_delegates_delegate_state" DEFAULT 'pending' NOT NULL,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
@@ -246,6 +248,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"country_id" integer NOT NULL,
   	"event_committee_id" integer NOT NULL,
   	"assignment_state" "enum_delegate_assignments_assignment_state" DEFAULT 'pending' NOT NULL,
+  	"position_paper_id" integer,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
@@ -283,7 +286,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"description" varchar NOT NULL,
-  	"committee_photo_id" integer,
+  	"organ_id" integer,
   	"slug" varchar,
   	"committee_code" varchar NOT NULL,
   	"summary" varchar,
@@ -308,6 +311,9 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "organs" (
   	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
+  	"slug" varchar NOT NULL,
+  	"description" varchar NOT NULL,
+  	"image_id" integer,
   	"code" varchar NOT NULL,
   	"organ_type" "enum_organs_organ_type" NOT NULL,
   	"active" boolean DEFAULT true,
@@ -319,7 +325,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"normalized_name" varchar NOT NULL,
-  	"institution_type" "enum_institutions_institution_type" NOT NULL,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
@@ -579,6 +584,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "delegates" ADD CONSTRAINT "delegates_registration_id_registrations_id_fk" FOREIGN KEY ("registration_id") REFERENCES "public"."registrations"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "delegates" ADD CONSTRAINT "delegates_batch_id_registration_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."registration_batches"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "delegates" ADD CONSTRAINT "delegates_institution_id_institutions_id_fk" FOREIGN KEY ("institution_id") REFERENCES "public"."institutions"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "delegates" ADD CONSTRAINT "delegates_organ_id_organs_id_fk" FOREIGN KEY ("organ_id") REFERENCES "public"."organs"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "delegates" ADD CONSTRAINT "delegates_committee_id_committees_id_fk" FOREIGN KEY ("committee_id") REFERENCES "public"."committees"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "invoices" ADD CONSTRAINT "invoices_registration_id_registrations_id_fk" FOREIGN KEY ("registration_id") REFERENCES "public"."registrations"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "invoices" ADD CONSTRAINT "invoices_batch_id_registration_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."registration_batches"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "invoices" ADD CONSTRAINT "invoices_pdf_id_media_id_fk" FOREIGN KEY ("pdf_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
@@ -596,12 +603,14 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "delegate_assignments" ADD CONSTRAINT "delegate_assignments_delegate_id_delegates_id_fk" FOREIGN KEY ("delegate_id") REFERENCES "public"."delegates"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "delegate_assignments" ADD CONSTRAINT "delegate_assignments_country_id_countries_id_fk" FOREIGN KEY ("country_id") REFERENCES "public"."countries"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "delegate_assignments" ADD CONSTRAINT "delegate_assignments_event_committee_id_event_committees_id_fk" FOREIGN KEY ("event_committee_id") REFERENCES "public"."event_committees"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "delegate_assignments" ADD CONSTRAINT "delegate_assignments_position_paper_id_documents_id_fk" FOREIGN KEY ("position_paper_id") REFERENCES "public"."documents"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "sponsors" ADD CONSTRAINT "sponsors_logo_id_media_id_fk" FOREIGN KEY ("logo_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "trainers" ADD CONSTRAINT "trainers_photo_id_portraits_id_fk" FOREIGN KEY ("photo_id") REFERENCES "public"."portraits"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "registration_batches" ADD CONSTRAINT "registration_batches_registration_id_registrations_id_fk" FOREIGN KEY ("registration_id") REFERENCES "public"."registrations"("id") ON DELETE set null ON UPDATE no action;
-  ALTER TABLE "committees" ADD CONSTRAINT "committees_committee_photo_id_media_id_fk" FOREIGN KEY ("committee_photo_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "committees" ADD CONSTRAINT "committees_organ_id_organs_id_fk" FOREIGN KEY ("organ_id") REFERENCES "public"."organs"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "event_committees" ADD CONSTRAINT "event_committees_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "public"."events"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "event_committees" ADD CONSTRAINT "event_committees_committee_id_committees_id_fk" FOREIGN KEY ("committee_id") REFERENCES "public"."committees"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "organs" ADD CONSTRAINT "organs_image_id_media_id_fk" FOREIGN KEY ("image_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "secretariat" ADD CONSTRAINT "secretariat_photo_id_portraits_id_fk" FOREIGN KEY ("photo_id") REFERENCES "public"."portraits"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "forms_blocks_checkbox" ADD CONSTRAINT "forms_blocks_checkbox_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."forms"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "forms_blocks_country" ADD CONSTRAINT "forms_blocks_country_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."forms"("id") ON DELETE cascade ON UPDATE no action;
@@ -672,6 +681,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "delegates_registration_idx" ON "delegates" USING btree ("registration_id");
   CREATE INDEX "delegates_batch_idx" ON "delegates" USING btree ("batch_id");
   CREATE INDEX "delegates_institution_idx" ON "delegates" USING btree ("institution_id");
+  CREATE INDEX "delegates_organ_idx" ON "delegates" USING btree ("organ_id");
+  CREATE INDEX "delegates_committee_idx" ON "delegates" USING btree ("committee_id");
   CREATE INDEX "delegates_updated_at_idx" ON "delegates" USING btree ("updated_at");
   CREATE INDEX "delegates_created_at_idx" ON "delegates" USING btree ("created_at");
   CREATE INDEX "registration_idx" ON "delegates" USING btree ("registration_id");
@@ -722,6 +733,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE UNIQUE INDEX "delegate_assignments_delegate_idx" ON "delegate_assignments" USING btree ("delegate_id");
   CREATE INDEX "delegate_assignments_country_idx" ON "delegate_assignments" USING btree ("country_id");
   CREATE INDEX "delegate_assignments_event_committee_idx" ON "delegate_assignments" USING btree ("event_committee_id");
+  CREATE INDEX "delegate_assignments_position_paper_idx" ON "delegate_assignments" USING btree ("position_paper_id");
   CREATE INDEX "delegate_assignments_updated_at_idx" ON "delegate_assignments" USING btree ("updated_at");
   CREATE INDEX "delegate_assignments_created_at_idx" ON "delegate_assignments" USING btree ("created_at");
   CREATE UNIQUE INDEX "delegate_idx" ON "delegate_assignments" USING btree ("delegate_id");
@@ -737,7 +749,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "registration_batches_updated_at_idx" ON "registration_batches" USING btree ("updated_at");
   CREATE INDEX "registration_batches_created_at_idx" ON "registration_batches" USING btree ("created_at");
   CREATE UNIQUE INDEX "registration_sequence_idx" ON "registration_batches" USING btree ("registration_id","sequence");
-  CREATE INDEX "committees_committee_photo_idx" ON "committees" USING btree ("committee_photo_id");
+  CREATE INDEX "committees_organ_idx" ON "committees" USING btree ("organ_id");
   CREATE UNIQUE INDEX "committees_committee_code_idx" ON "committees" USING btree ("committee_code");
   CREATE INDEX "committees_updated_at_idx" ON "committees" USING btree ("updated_at");
   CREATE INDEX "committees_created_at_idx" ON "committees" USING btree ("created_at");
@@ -747,6 +759,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "event_committees_updated_at_idx" ON "event_committees" USING btree ("updated_at");
   CREATE INDEX "event_committees_created_at_idx" ON "event_committees" USING btree ("created_at");
   CREATE UNIQUE INDEX "event_committee_idx" ON "event_committees" USING btree ("event_id","committee_id");
+  CREATE UNIQUE INDEX "organs_slug_idx" ON "organs" USING btree ("slug");
+  CREATE INDEX "organs_image_idx" ON "organs" USING btree ("image_id");
   CREATE INDEX "organs_updated_at_idx" ON "organs" USING btree ("updated_at");
   CREATE INDEX "organs_created_at_idx" ON "organs" USING btree ("created_at");
   CREATE UNIQUE INDEX "code_idx" ON "organs" USING btree ("code");
@@ -903,6 +917,5 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TYPE "public"."enum_trainers_gender";
   DROP TYPE "public"."enum_registration_batches_batch_state";
   DROP TYPE "public"."enum_organs_organ_type";
-  DROP TYPE "public"."enum_institutions_institution_type";
   DROP TYPE "public"."enum_forms_confirmation_type";`)
 }

@@ -18,6 +18,7 @@ export function useEvents() {
         const eventOptions: EventOption[] = (data.events || []).map((event: any) => ({
           id: event.id,
           title: event.title,
+          slug: event.slug,
           subtitle: event.subtitle,
           venue: event.venue,
           date: event.startDate,

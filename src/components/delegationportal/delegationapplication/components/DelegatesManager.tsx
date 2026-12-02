@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import DelegateForm from '../DelegateForm'
 import { Button } from '@/components/ui/button'
 import { DelegateData } from '@/types/registrationTypes'
+import BulkDelegateImport from './BulkDelegateImport'
 
 interface DelegatesManagerProps {
   registrationId?: string | number
@@ -121,6 +122,12 @@ export default function DelegatesManager({
         <p className="mt-3 text-sm text-white/70">
           Individual registration allows only one delegate. You can edit your existing details.
         </p>
+      )}
+
+      {!isIndividual && registrationId != null && (
+        <div className="mt-5">
+          <BulkDelegateImport registrationId={registrationId} onImported={onDelegateChange} />
+        </div>
       )}
 
       <DelegateForm

@@ -104,7 +104,10 @@ export async function signUp(
     return { message: 'Unable to complete signup. Please try again.' }
   }
 
-  redirect('/delegation-portal')
+  const eventSlug = String(formData.get('eventSlug') ?? '').trim()
+  redirect(
+    eventSlug ? `/delegation-portal?event=${encodeURIComponent(eventSlug)}` : '/delegation-portal',
+  )
 }
 
 export async function signIn(state: FormState, formData: FormData) {
@@ -148,5 +151,8 @@ export async function signIn(state: FormState, formData: FormData) {
     return { message: 'Unable to complete login. Please try again.' }
   }
 
-  redirect('/delegation-portal')
+  const eventSlug = String(formData.get('eventSlug') ?? '').trim()
+  redirect(
+    eventSlug ? `/delegation-portal?event=${encodeURIComponent(eventSlug)}` : '/delegation-portal',
+  )
 }

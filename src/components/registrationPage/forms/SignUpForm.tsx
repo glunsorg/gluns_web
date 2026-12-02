@@ -6,6 +6,7 @@ import { signUp } from '@/app/actions/auth'
 
 type SignUpFormProps = {
   onSwitchToSignIn: () => void
+  eventSlug?: string
 }
 
 function Field({
@@ -67,7 +68,7 @@ function RoleOption({
   )
 }
 
-export default function SignUpForm({ onSwitchToSignIn }: SignUpFormProps) {
+export default function SignUpForm({ onSwitchToSignIn, eventSlug = '' }: SignUpFormProps) {
   const [state, action, pending] = useActionState(signUp, undefined)
   const [role, setRole] = React.useState<'delegate' | 'teacher'>('delegate')
 
@@ -104,6 +105,7 @@ export default function SignUpForm({ onSwitchToSignIn }: SignUpFormProps) {
           </div>
 
           <form className="space-y-5" action={action}>
+            <input type="hidden" name="eventSlug" value={eventSlug} />
             {state?.message && (
               <p role="alert" className="text-sm text-red-600">
                 {state.message}

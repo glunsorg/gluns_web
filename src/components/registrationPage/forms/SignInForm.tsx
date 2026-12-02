@@ -7,6 +7,7 @@ import Link from 'next/link'
 
 type SignInFormProps = {
   onSwitchToSignUp: () => void
+  eventSlug?: string
 }
 
 function Field({
@@ -36,7 +37,7 @@ function Field({
   )
 }
 
-export default function SignInForm({ onSwitchToSignUp }: SignInFormProps) {
+export default function SignInForm({ onSwitchToSignUp, eventSlug = '' }: SignInFormProps) {
   const [state, action] = useActionState(signIn, undefined)
   return (
     <section id="signin" className="relative overflow-hidden px-4 py-12 sm:px-6 lg:px-8">
@@ -99,6 +100,7 @@ export default function SignInForm({ onSwitchToSignUp }: SignInFormProps) {
           </div>
 
           <form className="space-y-5" action={action}>
+            <input type="hidden" name="eventSlug" value={eventSlug} />
             <Field
               name="email"
               label="Email address"

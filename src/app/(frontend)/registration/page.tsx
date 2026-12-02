@@ -1,5 +1,9 @@
 export const dynamic = 'force-dynamic'
 
+import { getPayload } from 'payload'
+import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+import config from '@payload-config'
 import RegisterHero from '@/components/registrationPage/RegisterHero'
 import RegistrationForms from '@/components/registrationPage/RegistrationForms'
 import React from 'react'
@@ -66,11 +70,29 @@ export const metadata = {
   ],
 }
 
-export default function page() {
+export default async function page({
+  searchParams,
+}: {
+  searchParams: Promise<{ event?: string }>
+}) {
+  const { event } = await searchParams
+
+  const payloadConfig = await config
+  const payload = await getPayload({ config: payloadConfig })
+  const { user } = await payload.auth({ headers: await headers() })
+
+  if (user) {
+    redirect(
+      event
+        ? `/delegation-portal?event=${encodeURIComponent(event)}`
+        : '/delegation-portal',
+    )
+  }
+
   return (
     <>
       <RegisterHero />
-      <RegistrationForms />
+      <RegistrationForms eventSlug={event ?? ''} />
     </>
   )
 }

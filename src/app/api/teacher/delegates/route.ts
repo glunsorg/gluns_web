@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
-import { validateEventCommitteeCapacity } from '@/services/delegation/validateEventCommitteeCapacity'
+import { withEventCommitteeCapacity } from '@/services/delegation/withEventCommitteeCapacity'
 import { getOwnedRegistration, getRouteUser, isAdminUser } from '@/lib/routeAuth'
 
 function toRelationshipId(value: unknown): number | undefined {
@@ -35,7 +35,15 @@ function toRelationshipId(value: unknown): number | undefined {
   return undefined
 }
 
-async function resolveBatchId(payload: any, registrationId: number | string) {
+function toBatchId(value: unknown): number {
+  const id = Number(value)
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new Error('Registration batch ID is invalid.')
+  }
+  return id
+}
+
+async function resolveBatchId(payload: any, registrationId: number | string): Promise<number> {
   const existingBatch = await payload.find({
     collection: 'registration-batches',
     where: { registration: { equals: registrationId } },
@@ -50,7 +58,7 @@ async function resolveBatchId(payload: any, registrationId: number | string) {
   // delegates added later (teacher coming back to add more students) go into
   // a NEW batch, so payment only covers the newcomers.
   if (batch?.id && batch.batchState !== 'paid') {
-    return batch.id
+    return toBatchId(batch.id)
   }
 
   const nextSequence = batch?.sequence ? Number(batch.sequence) + 1 : 1
@@ -66,7 +74,7 @@ async function resolveBatchId(payload: any, registrationId: number | string) {
     },
   })
 
-  return createdBatch.id
+  return toBatchId(createdBatch.id)
 }
 
 async function validateOrganCommittee(
@@ -128,7 +136,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const payload = await getPayload({ config })
-  const { user } = await payload.auth({ headers: req.headers })
+  const user = await getRouteUser(payload, req)
   if (!user) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
 
   try {
@@ -149,12 +157,12 @@ export async function POST(req: Request) {
 
     const normalizedRegistration = registrationId
 
-    // Load the registration from the database.
-    const registrationRecord = await payload.findByID({
-      collection: 'registrations',
-      id: registrationId,
-      depth: 0,
-    })
+    // Enforce ownership for BOTH institutional and individual registrations.
+    // Return 404 for foreign registrations so their existence is not disclosed.
+    const registrationRecord = await getOwnedRegistration(payload, user, registrationId)
+    if (!registrationRecord) {
+      return NextResponse.json({ message: 'Registration not found' }, { status: 404 })
+    }
 
     const registeredById = toRelationshipId(registrationRecord.registeredBy)
     const registeredBy = registeredById
@@ -221,7 +229,30 @@ export async function POST(req: Request) {
     }
 
     const incomingBatch = toRelationshipId(body?.batch)
-    const batch = incomingBatch ?? (await resolveBatchId(payload, normalizedRegistration))
+    let batch: number
+    if (incomingBatch != null) {
+      const requestedBatch = await payload
+        .findByID({
+          collection: 'registration-batches',
+          id: incomingBatch,
+          depth: 0,
+          overrideAccess: true,
+        })
+        .catch(() => null)
+      if (
+        !requestedBatch ||
+        String(toRelationshipId(requestedBatch.registration)) !== String(normalizedRegistration) ||
+        requestedBatch.batchState === 'paid'
+      ) {
+        return NextResponse.json(
+          { message: 'Invalid or unavailable registration batch.' },
+          { status: 400 },
+        )
+      }
+      batch = incomingBatch
+    } else {
+      batch = await resolveBatchId(payload, normalizedRegistration)
+    }
     const organ = toRelationshipId(body?.organ)
     const committee = toRelationshipId(body?.committee)
     const institution =
@@ -232,19 +263,6 @@ export async function POST(req: Request) {
         : String(registeredBy?.institutionName || user?.institutionName || '')
 
     await validateOrganCommittee(payload, organ, committee)
-
-    if (committee != null) {
-      const eventId = toRelationshipId(registrationRecord.event)
-      if (eventId == null) {
-        throw new Error('The registration has no event.')
-      }
-
-      await validateEventCommitteeCapacity({
-        payload,
-        eventId,
-        committeeId: committee,
-      })
-    }
 
     const delegateData = {
       fullName: body?.fullName,
@@ -261,11 +279,27 @@ export async function POST(req: Request) {
       delegateState: body?.delegateState ?? 'pending',
     }
 
-    const created = await payload.create({
-      collection: 'delegates',
-      depth: 0,
-      data: delegateData,
-    })
+    const createDelegate = (req?: { transactionID: string }) =>
+      payload.create({
+        collection: 'delegates',
+        depth: 0,
+        data: delegateData,
+        ...(req ? { req } : {}),
+      })
+
+    let created
+    if (committee != null) {
+      const eventId = toRelationshipId(registrationRecord.event)
+      if (eventId == null) throw new Error('The registration has no event.')
+      created = await withEventCommitteeCapacity({
+        payload,
+        eventId,
+        committeeId: committee,
+        run: createDelegate,
+      })
+    } else {
+      created = await createDelegate()
+    }
 
     return NextResponse.json(created, { status: 201 })
   } catch (err: any) {

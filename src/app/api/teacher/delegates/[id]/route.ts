@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
-import { validateEventCommitteeCapacity } from '@/services/delegation/validateEventCommitteeCapacity'
+import { withEventCommitteeCapacity } from '@/services/delegation/withEventCommitteeCapacity'
 
 function toRelationshipId(value: unknown): number | undefined {
   if (value == null) return undefined
@@ -146,26 +146,29 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
     await validateOrganCommittee(payload, data.organ, data.committee)
 
+    const updateDelegate = (req?: { transactionID: string }) =>
+      payload.update({
+        collection: 'delegates',
+        id,
+        depth: 0,
+        data,
+        ...(req ? { req } : {}),
+      })
+
+    let updated
     if (!isLocked && data.committee != null && registration) {
       const eventId = toRelationshipId(registration.event)
-      if (eventId == null) {
-        throw new Error('The registration has no event.')
-      }
-
-      await validateEventCommitteeCapacity({
+      if (eventId == null) throw new Error('The registration has no event.')
+      updated = await withEventCommitteeCapacity({
         payload,
         eventId,
         committeeId: data.committee,
         delegateId: id,
+        run: updateDelegate,
       })
+    } else {
+      updated = await updateDelegate()
     }
-
-    const updated = await payload.update({
-      collection: 'delegates',
-      id: id,
-      depth: 0,
-      data,
-    })
 
     return NextResponse.json(updated)
   } catch (err: any) {
