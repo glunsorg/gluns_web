@@ -68,15 +68,12 @@ export default function RegistrationsList({ registrations, onCreate }: Props) {
             return (
               <li
                 key={r.id}
-                className="group rounded-2xl border border-white/10 bg-white/5 p-4 transition-all duration-200 hover:border-white/20 hover:bg-white/10"
+                className="group border border-white/10 bg-white/5 p-4 transition-all duration-200 hover:border-white/20 hover:bg-white/10"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5">
-                      <CalendarDays className="h-5 w-5 text-white/70" aria-hidden="true" />
-                    </div>
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-white">
+                      <div className="truncate text-base uppercase font-semibold text-white">
                         {r.event?.title || 'Event'}
                       </div>
                       <div className="mt-0.5 truncate text-xs text-white/70">
@@ -87,16 +84,12 @@ export default function RegistrationsList({ registrations, onCreate }: Props) {
 
                   <span
                     className={
-                      'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ' +
+                      'inline-flex shrink-0 items-center gap-1.5 border px-2.5 py-1 text-[11px] font-medium ' +
                       (draft
                         ? 'border-dashed border-white/30 bg-white/5 text-white/80'
-                        : 'border-white/10 bg-white/10 text-white')
+                        : 'border-white/10 bg-white text-[#104179]')
                     }
                   >
-                    <span
-                      className={'h-1.5 w-1.5 rounded-full ' + (draft ? 'bg-white/50' : 'bg-white')}
-                      aria-hidden="true"
-                    />
                     {formatState(r.registrationState)}
                   </span>
                 </div>

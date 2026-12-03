@@ -2,26 +2,11 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuthStore } from '@/app/store/authStore'
-import {
-  User,
-  Mail,
-  Phone,
-  GraduationCap,
-  UserPlus,
-  Save,
-  AlertCircle,
-  CheckCircle2,
-} from 'lucide-react'
+import { AlertCircle, Check, Loader2 } from 'lucide-react'
 import { DelegateData } from '@/types/registrationTypes'
 
 type Props = {
@@ -42,6 +27,9 @@ type Option = {
   remainingCapacity?: number | null
 }
 
+type Step = 'details' | 'placement'
+type FieldKey = 'fullName' | 'email' | 'phoneNumber' | 'gender' | 'gradeLevel'
+
 function relationshipId(value: unknown): string {
   if (typeof value === 'object' && value !== null && 'id' in value) {
     return String(value.id)
@@ -49,6 +37,166 @@ function relationshipId(value: unknown): string {
 
   return value == null ? '' : String(value)
 }
+
+/* ---------- styling ---------- */
+
+const inputClass =
+  'h-12 w-full rounded-none border border-[#104179]/30 bg-white px-3 text-base text-[#104179] placeholder:text-[#104179]/40 focus-visible:border-[#85c226] focus-visible:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#85c226] disabled:opacity-60 read-only:bg-[#104179]/5'
+const focusRing =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#85c226]'
+const primaryBtn =
+  'h-11 flex-1 cursor-pointer rounded-none bg-[#85c226] px-6 font-semibold text-black hover:bg-[#76ae20] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none'
+const secondaryBtn =
+  'h-11 flex-1 cursor-pointer rounded-none border border-[#104179]/30 bg-transparent px-6 font-semibold text-[#104179] hover:bg-[#104179]/5 sm:flex-none'
+
+const GRADES = Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)
+const SEARCH_THRESHOLD = 8
+
+/* ---------- small pieces ---------- */
+
+function Field({
+  id,
+  label,
+  error,
+  hint,
+  children,
+}: {
+  id: string
+  label: string
+  error?: string
+  hint?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-sm font-medium text-[#104179]">
+        {label}
+      </Label>
+      {children}
+      {hint && !error && <p className="text-xs text-[#104179]/65">{hint}</p>}
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+type PickerOption = { id: string; label: string; detail?: string; unavailable?: boolean }
+
+/** A list of tappable rows. Replaces a native select for choices that need context. */
+function OptionList({
+  name,
+  legend,
+  options,
+  value,
+  onChange,
+  disabled,
+  searchLabel,
+}: {
+  name: string
+  legend: string
+  options: PickerOption[]
+  value: string
+  onChange: (id: string) => void
+  disabled?: boolean
+  searchLabel?: string
+}) {
+  const [query, setQuery] = useState('')
+  const searchable = options.length > SEARCH_THRESHOLD
+  const shown = searchable
+    ? options.filter((o) => o.label.toLowerCase().includes(query.trim().toLowerCase()))
+    : options
+
+  return (
+    <fieldset className="space-y-3">
+      <legend className="sr-only">{legend}</legend>
+
+      {searchable && (
+        <Input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={searchLabel || 'Search'}
+          aria-label={searchLabel || 'Search'}
+          className={inputClass}
+        />
+      )}
+
+      <div role="radiogroup" aria-label={legend} className="space-y-2">
+        {shown.map((o) => {
+          const selected = value === o.id
+          const blocked = disabled || (o.unavailable && !selected)
+          return (
+            <label
+              key={o.id}
+              className={`relative block ${blocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={o.id}
+                checked={selected}
+                disabled={blocked}
+                onChange={() => onChange(o.id)}
+                className="peer sr-only"
+              />
+              <div
+                className={`flex min-h-[3.25rem] items-center gap-3 border px-4 py-2.5 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#85c226] ${
+                  selected
+                    ? 'border-[#85c226] bg-[#85c226]/10'
+                    : blocked
+                      ? 'border-[#104179]/15 opacity-60'
+                      : 'border-[#104179]/25 hover:border-[#104179]/60'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-semibold text-[#104179]">{o.label}</p>
+                  {o.detail && (
+                    <p
+                      className={`mt-0.5 text-xs ${
+                        o.unavailable ? 'text-red-700' : 'text-[#104179]/65'
+                      }`}
+                    >
+                      {o.detail}
+                    </p>
+                  )}
+                </div>
+                {selected && (
+                  <Check
+                    className="h-5 w-5 shrink-0 text-[#4d7a0d]"
+                    strokeWidth={3}
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+            </label>
+          )
+        })}
+
+        {shown.length === 0 && (
+          <p className="py-3 text-sm text-[#104179]/65">Nothing matches your search.</p>
+        )}
+      </div>
+    </fieldset>
+  )
+}
+
+function OptionsSkeleton() {
+  return (
+    <div className="space-y-2" aria-busy="true">
+      {[0, 1, 2].map((i) => (
+        <div
+          key={i}
+          className="h-[3.25rem] animate-pulse border border-[#104179]/10 bg-[#104179]/5"
+        />
+      ))}
+    </div>
+  )
+}
+
+/* ---------- main ---------- */
 
 export default function DelegateForm({
   open,
@@ -61,7 +209,10 @@ export default function DelegateForm({
 }: Props) {
   const { setUser, user } = useAuthStore()
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({})
+  const [step, setStep] = useState<Step>('details')
+  const [changingOrgan, setChangingOrgan] = useState(false)
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -77,6 +228,8 @@ export default function DelegateForm({
   // filtered from this by the selected organ (see `committees` below).
   const [allCommittees, setAllCommittees] = useState<Option[]>([])
   const [loadingOptions, setLoadingOptions] = useState(false)
+  const [optionsError, setOptionsError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   const committees = useMemo(
     () => allCommittees.filter((c) => relationshipId(c.organ) === String(formData.organ)),
@@ -85,8 +238,10 @@ export default function DelegateForm({
 
   // Confirmed (paid) delegates keep their organ and committee.
   const placementLocked = delegate?.delegateState === 'confirmed'
+  const hasPlacementStep = !placementLocked
 
-  const gradeOptions = Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)
+  const selectedOrgan = organs.find((o) => String(o.id) === formData.organ)
+  const selectedCommittee = allCommittees.find((c) => String(c.id) === formData.committee)
 
   useEffect(() => {
     if (open) {
@@ -111,7 +266,10 @@ export default function DelegateForm({
           committee: '',
         })
       }
-      setError(null)
+      setFormError(null)
+      setFieldErrors({})
+      setStep('details')
+      setChangingOrgan(false)
     }
   }, [delegate, open, registrationId, isIndividual, user?.fullName, user?.email])
 
@@ -125,6 +283,7 @@ export default function DelegateForm({
 
     const loadOptions = async () => {
       setLoadingOptions(true)
+      setOptionsError(null)
       try {
         const response = await fetch(
           `/api/delegate-options?registrationId=${encodeURIComponent(String(registrationId ?? ''))}&delegateId=${encodeURIComponent(String(delegate?.id ?? ''))}`,
@@ -137,7 +296,7 @@ export default function DelegateForm({
         setAllCommittees(data.committees ?? [])
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load organ options')
+          setOptionsError(err instanceof Error ? err.message : 'Failed to load organ options')
         }
       } finally {
         if (!cancelled) setLoadingOptions(false)
@@ -149,27 +308,72 @@ export default function DelegateForm({
     return () => {
       cancelled = true
     }
-  }, [delegate, open, registrationId])
+  }, [delegate, open, registrationId, reloadKey])
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData((prev) => ({
-      ...prev,
-      [e.target.name]: e.target.value,
-    }))
-    setError(null)
+  /* ---------- handlers ---------- */
+
+  const setField = (key: keyof typeof formData, value: string) => {
+    setFormData((prev) => ({ ...prev, [key]: value }))
+    setFormError(null)
+    if (key in fieldErrors) setFieldErrors((prev) => ({ ...prev, [key]: undefined }))
   }
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+    setField(e.target.name as keyof typeof formData, e.target.value)
 
-    if (!formData.organ) {
-      setError('Please select an organ before choosing a committee.')
+  const validateDetails = () => {
+    const errs: Partial<Record<FieldKey, string>> = {}
+    if (!formData.fullName.trim()) errs.fullName = 'Enter the delegate’s full name.'
+    if (!formData.email.trim()) errs.email = 'Enter an email address.'
+    else if (!/^\S+@\S+\.\S+$/.test(formData.email.trim()))
+      errs.email = 'Enter a valid email address.'
+    if (formData.phoneNumber.replace(/\D/g, '').length < 7)
+      errs.phoneNumber = 'Enter a valid phone number.'
+    if (!formData.gender) errs.gender = 'Choose a gender.'
+    if (!formData.gradeLevel) errs.gradeLevel = 'Choose a grade level.'
+    return errs
+  }
+
+  const validatePlacement = () => {
+    if (!hasPlacementStep) return null
+    if (!formData.organ) return 'Choose an organ.'
+    if (committees.length > 0 && !formData.committee) return 'Choose a committee.'
+    return null
+  }
+
+  const showDetailErrors = (errs: Partial<Record<FieldKey, string>>) => {
+    setFieldErrors(errs)
+    setFormError(null)
+    setStep('details')
+    const first = (['fullName', 'email', 'phoneNumber', 'gender', 'gradeLevel'] as FieldKey[]).find(
+      (k) => errs[k],
+    )
+    if (first) setTimeout(() => document.getElementById(first)?.focus(), 0)
+  }
+
+  const goToPlacement = () => {
+    const errs = validateDetails()
+    if (Object.keys(errs).length > 0) {
+      showDetailErrors(errs)
+      return
+    }
+    setFormError(null)
+    setStep('placement')
+  }
+
+  const save = async () => {
+    setFormError(null)
+
+    const errs = validateDetails()
+    if (Object.keys(errs).length > 0) {
+      showDetailErrors(errs)
       return
     }
 
-    if (committees.length > 0 && !formData.committee) {
-      setError('Please select a committee.')
+    const placementError = validatePlacement()
+    if (placementError) {
+      setStep('placement')
+      setFormError(placementError)
       return
     }
 
@@ -177,7 +381,6 @@ export default function DelegateForm({
 
     try {
       const method = delegate?.id ? 'PATCH' : 'POST'
-
       const url = delegate?.id ? `/api/teacher/delegates/${delegate.id}` : '/api/teacher/delegates'
 
       if (!delegate?.id && registrationId == null) {
@@ -186,21 +389,15 @@ export default function DelegateForm({
 
       const bodyToSend = {
         ...formData,
-
         ...(registrationId != null ? { registration: Number(registrationId) } : {}),
-
         ...(batchId != null ? { batch: Number(batchId) } : {}),
         ...(formData.organ ? { organ: Number(formData.organ) } : { organ: null }),
         ...(formData.committee ? { committee: Number(formData.committee) } : { committee: null }),
       }
 
-      console.log('Creating delegate with:', bodyToSend)
-
       const res = await fetch(url, {
         method,
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(bodyToSend),
       })
 
@@ -217,309 +414,386 @@ export default function DelegateForm({
 
       onSaved(data)
     } catch (err: any) {
-      setError(err.message || 'Failed to save delegate')
+      setFormError(err.message || 'Failed to save delegate')
     } finally {
       setSaving(false)
     }
   }
 
+  // Editing someone who already has a placement can be saved straight from step 1.
+  const canSaveFromDetails = !hasPlacementStep || (!!delegate && !!formData.organ)
+  const showContinue = step === 'details' && !canSaveFromDetails
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (showContinue) goToPlacement()
+    else save()
+  }
+
+  const gradeClass = fieldErrors.gradeLevel ? 'border-red-600' : ''
+
+  /* ---------- render ---------- */
+
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="!flex max-h-[calc(100dvh-1rem)] w-[calc(100%_-_1rem)] flex-col gap-0 overflow-hidden border-2 border-[#104179]/20 p-0 sm:max-h-[90vh] sm:max-w-2xl">
-        <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
-          {/* Header */}
-          <div className="border-b-4 border-[#85c226] bg-[#07131f] px-4 py-4 sm:px-6 sm:py-5">
-            <div className="flex items-center justify-between">
-              <div className="flex min-w-0 items-center gap-3 pr-8">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-[#85c226] sm:h-12 sm:w-12">
-                  {delegate ? (
-                    <User className="h-5 w-5 text-white sm:h-6 sm:w-6" />
-                  ) : (
-                    <UserPlus className="h-5 w-5 text-white sm:h-6 sm:w-6" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <DialogTitle className="text-lg font-semibold text-white sm:text-xl">
-                    {delegate ? 'Edit Delegate' : 'Add New Delegate'}
-                  </DialogTitle>
-                  <DialogDescription className="text-sm text-white/70">
-                    {delegate
-                      ? "Update your delegate's information below"
-                      : 'Fill in the details to add a new delegate'}
-                  </DialogDescription>
-                </div>
-              </div>
-            </div>
+      <DialogContent className="!flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-auto sm:max-h-[90vh] sm:max-w-xl sm:border-2 sm:border-[#104179]/20">
+        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+          {/* header */}
+          <div className="shrink-0 border-b-4 border-[#85c226] bg-[#07131f] px-4 py-4 pr-12 sm:px-6">
+            <DialogTitle className="text-lg font-semibold text-white sm:text-xl">
+              {delegate ? 'Edit delegate' : 'Add delegate'}
+            </DialogTitle>
+            <DialogDescription className="mt-0.5 text-sm text-white/70">
+              {hasPlacementStep
+                ? 'Enter their details, then choose where they will sit.'
+                : 'Update this delegate’s details.'}
+            </DialogDescription>
           </div>
 
-          {/* Content */}
-          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
-            {/* Error Alert */}
-            {error && (
-              <div className="bg-red-50 border-2 border-red-200 rounded-xl p-4">
-                <div className="flex items-start gap-3">
-                  <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-red-900 text-sm">Error</p>
-                    <p className="text-sm text-red-700">{error}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Form Fields */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* First Name */}
-              <div className="space-y-2">
-                <Label
-                  htmlFor="firstName"
-                  className="flex items-center gap-2 text-sm font-bold text-[#104179]"
+          {/* step tabs */}
+          {hasPlacementStep && (
+            <div
+              role="tablist"
+              aria-label="Form steps"
+              className="grid shrink-0 grid-cols-2 border-b border-[#104179]/15"
+            >
+              {(
+                [
+                  { id: 'details', label: '1. Details' },
+                  { id: 'placement', label: '2. Organ and committee' },
+                ] as { id: Step; label: string }[]
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={step === t.id}
+                  onClick={() => (t.id === 'placement' ? goToPlacement() : setStep('details'))}
+                  className={`h-12 cursor-pointer px-2 text-sm font-medium transition-colors ${focusRing} ${
+                    step === t.id
+                      ? 'border-b-2 border-[#85c226] text-[#104179]'
+                      : 'border-b-2 border-transparent text-[#104179]/55 hover:text-[#104179]'
+                  }`}
                 >
-                  <User className="w-4 h-4 text-[#85c226]" />
-                  Full Name
-                </Label>
-                <Input
-                  id="fullName"
-                  name="fullName"
-                  value={formData.fullName}
-                  readOnly={isIndividual}
-                  onChange={handleChange}
-                  placeholder="Enter the delegate's full name"
-                  required
-                  disabled={saving}
-                  className="border-2 border-[#104179]/20 focus:border-[#85c226] h-12 rounded-xl text-[#104179] placeholder:text-[#104179]/40"
-                />
-              </div>
-
-              {/* gender */}
-              <div className="space-y-2">
-                <Label
-                  htmlFor="gender"
-                  className="flex items-center gap-2 text-sm font-bold text-[#104179]"
-                >
-                  <User className="w-4 h-4 text-[#85c226]" />
-                  Gender
-                </Label>
-                <select
-                  id="gender"
-                  name="gender"
-                  value={formData.gender}
-                  title="Select gender"
-                  onChange={(e) => {
-                    setFormData((prev) => ({ ...prev, gender: e.target.value }))
-                    setError(null)
-                  }}
-                  required
-                  disabled={saving}
-                  className="w-full border-2 border-[#104179]/20 focus:border-[#85c226] focus:outline-none h-12 rounded-xl text-[#104179] px-4 bg-white disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <option value="" disabled>
-                    Select gender
-                  </option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                </select>
-              </div>
-
-              {/* Email */}
-              <div className="space-y-2">
-                <Label
-                  htmlFor="email"
-                  className="flex items-center gap-2 text-sm font-bold text-[#104179]"
-                >
-                  <Mail className="w-4 h-4 text-[#85c226]" />
-                  Email Address
-                </Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  value={formData.email}
-                  readOnly={isIndividual}
-                  onChange={handleChange}
-                  placeholder="Enter the delegate's email"
-                  required
-                  disabled={saving}
-                  className="border-2 border-[#104179]/20 focus:border-[#85c226] h-12 rounded-xl text-[#104179] placeholder:text-[#104179]/40"
-                />
-              </div>
-
-              {/* Phone Number */}
-              <div className="space-y-2">
-                <Label
-                  htmlFor="phoneNumber"
-                  className="flex items-center gap-2 text-sm font-bold text-[#104179]"
-                >
-                  <Phone className="w-4 h-4 text-[#85c226]" />
-                  Phone Number
-                </Label>
-                <Input
-                  id="phoneNumber"
-                  name="phoneNumber"
-                  type="tel"
-                  value={formData.phoneNumber}
-                  onChange={handleChange}
-                  placeholder="Enter the delegate's phone number"
-                  required
-                  disabled={saving}
-                  className="border-2 border-[#104179]/20 focus:border-[#85c226] h-12 rounded-xl text-[#104179] placeholder:text-[#104179]/40"
-                />
-              </div>
-
-              {/* Grade Level */}
-              <div className="space-y-2 md:col-span-2">
-                <Label
-                  htmlFor="gradeLevel"
-                  className="flex items-center gap-2 text-sm font-bold text-[#104179]"
-                >
-                  <GraduationCap className="w-4 h-4 text-[#85c226]" />
-                  Grade Level
-                </Label>
-                <select
-                  id="gradeLevel"
-                  name="gradeLevel"
-                  value={formData.gradeLevel}
-                  title="Select grade level"
-                  onChange={(e) => {
-                    setFormData((prev) => ({ ...prev, gradeLevel: e.target.value }))
-                    setError(null)
-                  }}
-                  required
-                  disabled={saving}
-                  className="w-full border-2 border-[#104179]/20 focus:border-[#85c226] focus:outline-none h-12 rounded-xl text-[#104179] px-4 bg-white disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <option value="" disabled>
-                    Select grade level
-                  </option>
-                  {gradeOptions.map((grade) => (
-                    <option key={grade} value={grade}>
-                      {grade}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  {t.label}
+                </button>
+              ))}
             </div>
+          )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="organ" className="text-sm font-bold text-[#104179]">
-                  Organ <span className="text-red-500">*</span>
-                </Label>
-                <select
-                  id="organ"
-                  value={formData.organ}
-                  onChange={(e) => {
-                    const organ = e.target.value
-                    setFormData((prev) => ({ ...prev, organ, committee: '' }))
-                    setError(null)
-                  }}
-                  disabled={saving || loadingOptions || placementLocked}
-                  required
-                  className="w-full border-2 border-[#104179]/20 focus:border-[#85c226] focus:outline-none h-12 rounded-xl text-[#104179] px-4 bg-white disabled:opacity-50"
+          {/* body */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+            {step === 'details' && (
+              <div className="space-y-5">
+                <Field
+                  id="fullName"
+                  label="Full name"
+                  error={fieldErrors.fullName}
+                  hint={isIndividual ? 'Taken from your account.' : undefined}
                 >
-                  <option value="">Select an organ</option>
-                  {organs.map((organ) => (
-                    <option key={organ.id} value={organ.id}>
-                      {organ.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <Input
+                    id="fullName"
+                    name="fullName"
+                    value={formData.fullName}
+                    readOnly={isIndividual}
+                    onChange={handleChange}
+                    autoComplete="off"
+                    disabled={saving}
+                    aria-invalid={!!fieldErrors.fullName}
+                    aria-describedby={fieldErrors.fullName ? 'fullName-error' : undefined}
+                    className={`${inputClass} ${fieldErrors.fullName ? 'border-red-600' : ''}`}
+                  />
+                </Field>
 
-              {formData.organ && committees.length > 0 && (
-                <div className="space-y-2">
-                  <Label htmlFor="committee" className="text-sm font-bold text-[#104179]">
-                    Committee <span className="text-red-500">*</span>
-                  </Label>
-                  <select
-                    id="committee"
-                    value={formData.committee}
-                    onChange={(e) => {
-                      setFormData((prev) => ({ ...prev, committee: e.target.value }))
-                      setError(null)
-                    }}
-                    disabled={saving || loadingOptions || placementLocked}
-                    required
-                    className="w-full border-2 border-[#104179]/20 focus:border-[#85c226] focus:outline-none h-12 rounded-xl text-[#104179] px-4 bg-white disabled:opacity-50"
+                <Field
+                  id="email"
+                  label="Email address"
+                  error={fieldErrors.email}
+                  hint={isIndividual ? 'Taken from your account.' : undefined}
+                >
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    value={formData.email}
+                    readOnly={isIndividual}
+                    onChange={handleChange}
+                    disabled={saving}
+                    aria-invalid={!!fieldErrors.email}
+                    aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+                    className={`${inputClass} ${fieldErrors.email ? 'border-red-600' : ''}`}
+                  />
+                </Field>
+
+                <Field id="phoneNumber" label="Phone number" error={fieldErrors.phoneNumber}>
+                  <Input
+                    id="phoneNumber"
+                    name="phoneNumber"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="off"
+                    value={formData.phoneNumber}
+                    onChange={handleChange}
+                    disabled={saving}
+                    aria-invalid={!!fieldErrors.phoneNumber}
+                    aria-describedby={fieldErrors.phoneNumber ? 'phoneNumber-error' : undefined}
+                    className={`${inputClass} ${fieldErrors.phoneNumber ? 'border-red-600' : ''}`}
+                  />
+                </Field>
+
+                <div className="space-y-1.5">
+                  <p id="gender-label" className="text-sm font-medium text-[#104179]">
+                    Gender
+                  </p>
+                  <div
+                    id="gender"
+                    role="radiogroup"
+                    aria-labelledby="gender-label"
+                    tabIndex={-1}
+                    className="grid grid-cols-2 gap-2"
                   >
-                    <option value="">Select a committee</option>
-                    {committees.map((committee) => (
-                      <option key={committee.id} value={committee.id}>
-                        {committee.name}
-                        {committee.maxCapacity != null
-                          ? ` (${committee.remainingCapacity} of ${committee.maxCapacity} places left)`
-                          : ' (no capacity limit)'}
+                    {[
+                      { value: 'male', label: 'Male' },
+                      { value: 'female', label: 'Female' },
+                    ].map((g) => {
+                      const selected = formData.gender === g.value
+                      return (
+                        <label key={g.value} className="relative block cursor-pointer">
+                          <input
+                            type="radio"
+                            name="gender"
+                            value={g.value}
+                            checked={selected}
+                            disabled={saving}
+                            onChange={() => setField('gender', g.value)}
+                            className="peer sr-only"
+                          />
+                          <div
+                            className={`flex h-12 items-center justify-center gap-2 border text-sm font-medium text-[#104179] transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#85c226] ${
+                              selected
+                                ? 'border-[#85c226] bg-[#85c226]/10'
+                                : fieldErrors.gender
+                                  ? 'border-red-600'
+                                  : 'border-[#104179]/30 hover:border-[#104179]/60'
+                            }`}
+                          >
+                            {selected && (
+                              <Check
+                                className="h-4 w-4 text-[#4d7a0d]"
+                                strokeWidth={3}
+                                aria-hidden="true"
+                              />
+                            )}
+                            {g.label}
+                          </div>
+                        </label>
+                      )
+                    })}
+                  </div>
+                  {fieldErrors.gender && (
+                    <p className="text-sm text-red-700">{fieldErrors.gender}</p>
+                  )}
+                </div>
+
+                <Field id="gradeLevel" label="Grade level" error={fieldErrors.gradeLevel}>
+                  <select
+                    id="gradeLevel"
+                    name="gradeLevel"
+                    value={formData.gradeLevel}
+                    onChange={(e) => setField('gradeLevel', e.target.value)}
+                    disabled={saving}
+                    aria-invalid={!!fieldErrors.gradeLevel}
+                    aria-describedby={fieldErrors.gradeLevel ? 'gradeLevel-error' : undefined}
+                    className={`${inputClass} ${gradeClass} focus:outline-none`}
+                  >
+                    <option value="" disabled>
+                      Select grade level
+                    </option>
+                    {GRADES.map((grade) => (
+                      <option key={grade} value={grade}>
+                        {grade}
                       </option>
                     ))}
                   </select>
-                </div>
-              )}
-            </div>
+                </Field>
 
-            {placementLocked && (
-              <p className="text-sm text-[#104179]/70">
-                This delegate is confirmed, so the organ and committee are locked. You can still
-                correct their personal details. Contact the secretariat to change placement.
-              </p>
-            )}
-
-            {formData.organ && committees.length === 0 && !loadingOptions && (
-              <p className="text-sm text-[#104179]/70">
-                This organ does not currently have committees available for selection.
-              </p>
-            )}
-
-            {formData.organ && committees.some((committee) => committee.maxCapacity) && (
-              <p className="text-sm text-[#104179]/70">
-                Capacity limits are set for this event. The maximum shown beside a committee is the
-                number of delegates GLUNS can place in that committee.
-              </p>
-            )}
-
-            {/* Info Box */}
-            <div className="bg-[#104179]/5 border-2 border-[#104179]/20 rounded-xl p-4">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-[#85c226] shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-[#104179] text-sm mb-1">Required Information</p>
-                  <p className="text-xs text-[#104179]/70">
-                    All fields are required to complete the delegate registration. Ensure all
-                    information is accurate before saving.
-                  </p>
-                </div>
+                {placementLocked && (
+                  <div className="border-l-4 border-[#104179]/40 py-1 pl-4">
+                    <p className="text-sm font-medium text-[#104179]">
+                      Organ and committee are locked
+                    </p>
+                    {(selectedOrgan || selectedCommittee) && (
+                      <p className="mt-1 break-words text-sm text-[#104179]/80">
+                        {[selectedOrgan?.name, selectedCommittee?.name].filter(Boolean).join(', ')}
+                      </p>
+                    )}
+                    <p className="mt-1 text-sm text-[#104179]/65">
+                      This delegate is confirmed. Contact the secretariat to change their placement.
+                    </p>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
+
+            {step === 'placement' && hasPlacementStep && (
+              <div className="space-y-6">
+                {formData.fullName.trim() && (
+                  <p className="break-words text-sm text-[#104179]/70">
+                    Placing{' '}
+                    <span className="font-semibold text-[#104179]">{formData.fullName.trim()}</span>
+                  </p>
+                )}
+
+                {optionsError ? (
+                  <div className="space-y-3">
+                    <p className="text-sm text-red-700">{optionsError}</p>
+                    <Button
+                      type="button"
+                      onClick={() => setReloadKey((k) => k + 1)}
+                      className={`${secondaryBtn} w-full sm:w-auto`}
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    {/* 1. organ */}
+                    <section aria-labelledby="organ-heading" className="space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <h5 id="organ-heading" className="text-sm font-semibold text-[#104179]">
+                          Organ
+                        </h5>
+                        {selectedOrgan && !changingOrgan && (
+                          <button
+                            type="button"
+                            onClick={() => setChangingOrgan(true)}
+                            disabled={saving}
+                            className={`-my-2 h-10 cursor-pointer px-1 text-sm font-medium text-[#4d7a0d] underline-offset-4 hover:underline ${focusRing}`}
+                          >
+                            Change
+                          </button>
+                        )}
+                      </div>
+
+                      {loadingOptions ? (
+                        <OptionsSkeleton />
+                      ) : selectedOrgan && !changingOrgan ? (
+                        <div className="flex min-h-[3.25rem] items-center gap-3 border border-[#85c226] bg-[#85c226]/10 px-4 py-2.5">
+                          <p className="min-w-0 flex-1 break-words text-sm font-semibold text-[#104179]">
+                            {selectedOrgan.name}
+                          </p>
+                          <Check
+                            className="h-5 w-5 shrink-0 text-[#4d7a0d]"
+                            strokeWidth={3}
+                            aria-hidden="true"
+                          />
+                        </div>
+                      ) : organs.length === 0 ? (
+                        <p className="text-sm text-[#104179]/65">
+                          No organs are available for this event yet.
+                        </p>
+                      ) : (
+                        <OptionList
+                          name="organ"
+                          legend="Organ"
+                          searchLabel="Search organs"
+                          value={formData.organ}
+                          disabled={saving}
+                          options={organs.map((o) => ({ id: String(o.id), label: o.name }))}
+                          onChange={(organ) => {
+                            setFormData((prev) => ({ ...prev, organ, committee: '' }))
+                            setFormError(null)
+                            setChangingOrgan(false)
+                          }}
+                        />
+                      )}
+                    </section>
+
+                    {/* 2. committee: only after an organ is chosen */}
+                    {formData.organ && !loadingOptions && (
+                      <section aria-labelledby="committee-heading" className="space-y-3">
+                        <h5 id="committee-heading" className="text-sm font-semibold text-[#104179]">
+                          Committee
+                        </h5>
+
+                        {committees.length === 0 ? (
+                          <p className="text-sm text-[#104179]/65">
+                            This organ has no committees to choose from. You can save without one.
+                          </p>
+                        ) : (
+                          <OptionList
+                            name="committee"
+                            legend="Committee"
+                            searchLabel="Search committees"
+                            value={formData.committee}
+                            disabled={saving}
+                            options={committees.map((c) => {
+                              const full = c.maxCapacity != null && (c.remainingCapacity ?? 0) <= 0
+                              return {
+                                id: String(c.id),
+                                label: c.name,
+                                unavailable: full,
+                                detail: full
+                                  ? 'Full'
+                                  : c.maxCapacity != null
+                                    ? `${c.remainingCapacity} of ${c.maxCapacity} places left`
+                                    : 'No capacity limit',
+                              }
+                            })}
+                            onChange={(committee) => setField('committee', committee)}
+                          />
+                        )}
+                      </section>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Footer */}
-          <DialogFooter className="shrink-0 flex-col gap-3 border-t-2 border-[#104179]/10 bg-[#104179]/5 px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
+          {/* error stays visible above the actions, even when the form is scrolled */}
+          {formError && (
+            <div
+              role="alert"
+              className="flex shrink-0 items-start gap-3 border-t border-red-300 border-l-4 border-l-red-600 bg-red-50 px-4 py-3 sm:px-6"
+            >
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" aria-hidden="true" />
+              <p className="min-w-0 flex-1 break-words text-sm text-red-800">{formError}</p>
+            </div>
+          )}
+
+          {/* actions */}
+          <div className="flex shrink-0 gap-3 border-t border-[#104179]/15 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:justify-end sm:px-6 sm:pb-3">
             <Button
               type="button"
-              variant="outline"
-              onClick={onClose}
+              onClick={step === 'placement' ? () => setStep('details') : onClose}
               disabled={saving}
-              className="h-11 w-full rounded-xl border-2 border-[#104179]/20 px-6 font-semibold text-[#104179] hover:bg-[#104179]/5 sm:w-auto"
+              className={secondaryBtn}
             >
-              Cancel
+              {step === 'placement' ? 'Back' : 'Cancel'}
             </Button>
             <Button
               type="submit"
-              disabled={saving}
-              className="h-11 w-full rounded-xl bg-[#85c226] px-6 font-semibold text-white transition-all duration-300 hover:bg-[#104179] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              disabled={saving || (step === 'placement' && loadingOptions)}
+              className={primaryBtn}
             >
               {saving ? (
-                <span className="flex items-center gap-2">
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   Saving...
-                </span>
+                </>
+              ) : showContinue ? (
+                'Continue'
+              ) : delegate ? (
+                'Save changes'
               ) : (
-                <span className="flex items-center gap-2">
-                  <Save className="w-4 h-4" />
-                  {delegate ? 'Update Delegate' : 'Add Delegate'}
-                </span>
+                'Add delegate'
               )}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

@@ -229,13 +229,6 @@ export default function DelegationPortal({ initialEventSlug = '' }: { initialEve
 
             {activeSection === 'payments' && (
               <div className="space-y-6">
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                  <h3 className="text-lg font-semibold text-white">Payments & Receipts</h3>
-                  <p className="mt-1 text-sm text-white/70">
-                    View your payment history and download receipts.
-                  </p>
-                </div>
-
                 <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/70">
                   <PaymentHistory />
                 </div>

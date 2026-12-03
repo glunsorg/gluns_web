@@ -14,7 +14,28 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Loading from '@/app/(frontend)/loading'
-import { Lock, Mail, User, Shield, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Lock, Shield, User, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
+
+/* ---------- styling ---------- */
+
+const labelClass = 'block text-sm font-medium text-[#104179]'
+const inputClass =
+  'h-12 w-full rounded-none border border-[#104179]/30 bg-white px-3 text-base text-[#104179] placeholder:text-[#104179]/40 focus-visible:border-[#85c226] focus-visible:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#85c226]'
+const readOnlyInputClass =
+  'h-12 w-full cursor-not-allowed rounded-none border border-[#104179]/20 bg-[#104179]/5 px-3 text-base font-medium text-[#104179] disabled:opacity-100'
+const primaryBtn =
+  'h-12 w-full cursor-pointer rounded-none bg-[#85c226] text-base font-semibold text-black hover:bg-[#76ae20] disabled:cursor-not-allowed disabled:opacity-60'
+
+function CardHeader({ icon: Icon, title }: { icon: React.ElementType; title: string }) {
+  return (
+    <div className="flex items-center gap-3 bg-[#104179] px-4 py-3 sm:px-6 sm:py-4">
+      <Icon className="h-5 w-5 shrink-0 text-[#85c226]" aria-hidden="true" />
+      <h2 className="text-lg font-semibold text-white sm:text-xl">{title}</h2>
+    </div>
+  )
+}
+
+/* ---------- component ---------- */
 
 export function AccountSettings() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -89,247 +110,202 @@ export function AccountSettings() {
   if (loadingUser) return <Loading />
   if (!user)
     return (
-      <div className="min-h-screen flex items-center justify-center px-4">
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
         <div className="text-center">
-          <div className="w-20 h-20 bg-[#104179]/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Lock className="w-10 h-10 text-[#104179]" />
-          </div>
-          <p className="text-[#104179] text-xl font-semibold">You must be logged in.</p>
+          <Lock className="mx-auto mb-4 h-10 w-10 text-[#104179]" aria-hidden="true" />
+          <p className="text-lg font-semibold text-[#104179] sm:text-xl">You must be logged in.</p>
         </div>
       </div>
     )
 
   return (
     <>
-      <div className="min-h-screen bg-white py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-8">
-            {/* Profile Information Card */}
-            <div className="bg-white border-2 border-[#104179]/20 rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300">
-              <div className="bg-[#104179] px-6 py-4 border-b-4 border-[#85c226]">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-[#85c226] rounded-lg flex items-center justify-center">
-                    <User className="w-5 h-5 text-white" />
-                  </div>
-                  <h2 className="text-xl font-bold text-white">Profile Information</h2>
-                </div>
-              </div>
-
-              <div className="p-6 space-y-6">
-                {/* Email Display */}
-                <div className="space-y-2">
-                  <label className="flex items-center gap-2 text-sm font-semibold text-[#104179]">
-                    <Mail className="w-4 h-4 text-[#85c226]" />
-                    Email Address
+      <div className="bg-white px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+        <div className="mx-auto max-w-4xl">
+          <div className="grid items-start gap-6 md:grid-cols-2 md:gap-8">
+            {/* Profile information */}
+            <section className="min-w-0 border border-[#104179]/20">
+              <CardHeader icon={User} title="Profile information" />
+              <div className="space-y-5 p-4 sm:p-6">
+                <div className="space-y-1.5">
+                  <label htmlFor="profile-email" className={labelClass}>
+                    Email address
                   </label>
-                  <div className="relative">
-                    <Input
-                      disabled
-                      value={user.email}
-                      className="bg-[#104179]/5 border-2 border-[#104179]/20 text-[#104179] font-medium h-12 pl-4 rounded-xl cursor-not-allowed"
-                    />
-                  </div>
-                  <p className="text-xs text-[#104179]/60">Your email address cannot be changed</p>
+                  <Input
+                    id="profile-email"
+                    disabled
+                    value={user.email}
+                    className={readOnlyInputClass}
+                  />
+                  <p className="text-xs text-[#104179]/65">Your email address cannot be changed.</p>
                 </div>
 
-                {/* User Name if available */}
                 {user.name && (
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-sm font-semibold text-[#104179]">
-                      <User className="w-4 h-4 text-[#85c226]" />
-                      Full Name
+                  <div className="space-y-1.5">
+                    <label htmlFor="profile-name" className={labelClass}>
+                      Full name
                     </label>
-                    <div className="relative">
-                      <Input
-                        disabled
-                        value={user.name}
-                        className="bg-[#104179]/5 border-2 border-[#104179]/20 text-[#104179] font-medium h-12 pl-4 rounded-xl cursor-not-allowed"
-                      />
-                    </div>
+                    <Input
+                      id="profile-name"
+                      disabled
+                      value={user.name}
+                      className={readOnlyInputClass}
+                    />
                   </div>
                 )}
 
-                {/* Account Status */}
-                <div className="bg-[#85c226]/10 border-2 border-[#85c226]/30 rounded-xl p-4">
-                  <div className="flex items-center gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#85c226]" />
-                    <div>
-                      <p className="font-semibold text-[#104179] text-sm">Account Active</p>
-                      <p className="text-xs text-[#104179]/70">Your account is in good standing</p>
-                    </div>
+                <div className="flex items-start gap-3 border-l-4 border-[#85c226] bg-[#85c226]/10 px-4 py-3">
+                  <CheckCircle2
+                    className="mt-0.5 h-5 w-5 shrink-0 text-[#4d7a0d]"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-[#104179]">Account active</p>
+                    <p className="text-sm text-[#104179]/70">Your account is in good standing.</p>
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* Change Password Card */}
-            <div className="bg-white border-2 border-[#104179]/20 rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300">
-              <div className="bg-[#104179] px-6 py-4 border-b-4 border-[#85c226]">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-[#85c226] rounded-lg flex items-center justify-center">
-                    <Lock className="w-5 h-5 text-white" />
-                  </div>
-                  <h2 className="text-xl font-bold text-white">Change Password</h2>
-                </div>
-              </div>
-
-              <div className="p-6">
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  {/* Error Alert */}
+            {/* Change password */}
+            <section className="min-w-0 border border-[#104179]/20">
+              <CardHeader icon={Lock} title="Change password" />
+              <div className="p-4 sm:p-6">
+                <form onSubmit={handleSubmit} className="space-y-5">
                   {error && (
-                    <div className="bg-red-50 border-2 border-red-200 rounded-xl p-4">
-                      <div className="flex items-start gap-3">
-                        <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-                        <div>
-                          <p className="font-semibold text-red-900 text-sm">Error</p>
-                          <p className="text-sm text-red-700">{error}</p>
-                        </div>
-                      </div>
+                    <div
+                      role="alert"
+                      className="flex items-start gap-3 border-l-4 border-red-600 bg-red-50 px-4 py-3"
+                    >
+                      <AlertCircle
+                        className="mt-0.5 h-5 w-5 shrink-0 text-red-700"
+                        aria-hidden="true"
+                      />
+                      <p className="min-w-0 flex-1 break-words text-sm text-red-800">{error}</p>
                     </div>
                   )}
 
-                  {/* Success Alert */}
                   {success && (
-                    <div className="bg-[#85c226]/10 border-2 border-[#85c226]/30 rounded-xl p-4">
-                      <div className="flex items-start gap-3">
-                        <CheckCircle2 className="w-5 h-5 text-[#85c226] shrink-0 mt-0.5" />
-                        <div>
-                          <p className="font-semibold text-[#104179] text-sm">Success</p>
-                          <p className="text-sm text-[#104179]/80">{success}</p>
-                        </div>
-                      </div>
+                    <div
+                      role="status"
+                      className="flex items-start gap-3 border-l-4 border-[#85c226] bg-[#85c226]/10 px-4 py-3"
+                    >
+                      <CheckCircle2
+                        className="mt-0.5 h-5 w-5 shrink-0 text-[#4d7a0d]"
+                        aria-hidden="true"
+                      />
+                      <p className="min-w-0 flex-1 break-words text-sm text-[#104179]">{success}</p>
                     </div>
                   )}
 
-                  {/* New Password */}
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-sm font-semibold text-[#104179]">
-                      <Lock className="w-4 h-4 text-[#85c226]" />
-                      New Password
+                  <div className="space-y-1.5">
+                    <label htmlFor="new-password" className={labelClass}>
+                      New password
                     </label>
                     <Input
+                      id="new-password"
                       type="password"
-                      placeholder="Enter a new GLUNS account password"
+                      autoComplete="new-password"
+                      placeholder="Enter a new password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
-                      className="border-2 border-[#104179]/20 focus:border-[#85c226] h-12 rounded-xl text-[#104179] placeholder:text-[#104179]/40"
+                      className={inputClass}
                     />
                   </div>
 
-                  {/* Confirm Password */}
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-sm font-semibold text-[#104179]">
-                      <Lock className="w-4 h-4 text-[#85c226]" />
-                      Confirm New Password
+                  <div className="space-y-1.5">
+                    <label htmlFor="confirm-password" className={labelClass}>
+                      Confirm new password
                     </label>
                     <Input
+                      id="confirm-password"
                       type="password"
-                      placeholder="Confirm the new GLUNS account password"
+                      autoComplete="new-password"
+                      placeholder="Confirm the new password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
-                      className="border-2 border-[#104179]/20 focus:border-[#85c226] h-12 rounded-xl text-[#104179] placeholder:text-[#104179]/40"
+                      className={inputClass}
                     />
                   </div>
 
-                  {/* Password Requirements */}
-                  <div className="bg-[#104179]/5 rounded-xl p-4 space-y-2">
-                    <p className="text-xs font-semibold text-[#104179] mb-2">
-                      Password Requirements:
-                    </p>
-                    <ul className="space-y-1 text-xs text-[#104179]/70">
-                      <li className="flex items-center gap-2">
-                        <div className="w-1 h-1 bg-[#85c226] rounded-full"></div>
-                        At least 8 characters long
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <div className="w-1 h-1 bg-[#85c226] rounded-full"></div>
-                        Include uppercase and lowercase letters
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <div className="w-1 h-1 bg-[#85c226] rounded-full"></div>
-                        Include at least one number
-                      </li>
+                  <div className="bg-[#104179]/5 p-4">
+                    <p className="text-sm font-semibold text-[#104179]">Password requirements</p>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#104179]/75 marker:text-[#85c226]">
+                      <li>At least 8 characters long</li>
+                      <li>Include uppercase and lowercase letters</li>
+                      <li>Include at least one number</li>
                     </ul>
                   </div>
 
-                  {/* Submit Button */}
-                  <Button
-                    disabled={saving}
-                    type="submit"
-                    className="w-full h-12 bg-[#85c226] hover:bg-[#104179] text-white font-bold text-base rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105"
-                  >
+                  <Button disabled={saving} type="submit" className={primaryBtn}>
                     {saving ? (
-                      <span className="flex items-center gap-2">
-                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                         Saving...
-                      </span>
+                      </>
                     ) : (
-                      'Change Password'
+                      'Change password'
                     )}
                   </Button>
                 </form>
               </div>
-            </div>
+            </section>
           </div>
 
-          {/* Security Tips */}
-          <div className="mt-8 bg-[#104179]/5 border-2 border-[#104179]/20 rounded-2xl p-6 md:p-8">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 bg-[#85c226] rounded-xl flex items-center justify-center shrink-0">
-                <Shield className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-[#104179] mb-2">Security Tips</h3>
-                <ul className="space-y-2 text-sm text-[#104179]/70">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#85c226] shrink-0 mt-0.5" />
-                    Use a strong, unique password for your account
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#85c226] shrink-0 mt-0.5" />
-                    Never share your password with anyone
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#85c226] shrink-0 mt-0.5" />
-                    Change your password regularly to maintain security
-                  </li>
+          {/* Security tips */}
+          <section className="mt-6 border border-[#104179]/20 bg-[#104179]/5 p-4 sm:mt-8 sm:p-6">
+            <div className="flex items-start gap-3 sm:gap-4">
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-[#104179] sm:text-lg">Security tips</h3>
+                <ul className="mt-2 space-y-2 text-sm text-[#104179]/75">
+                  {[
+                    'Use a strong, unique password for your account',
+                    'Never share your password with anyone',
+                    'Change your password regularly to maintain security',
+                  ].map((tip) => (
+                    <li key={tip} className="flex items-start gap-2">
+                      <CheckCircle2
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[#4d7a0d]"
+                        aria-hidden="true"
+                      />
+                      {tip}
+                    </li>
+                  ))}
                 </ul>
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
 
-      {/* Confirmation Dialog */}
+      {/* Confirmation dialog */}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent className="rounded-2xl border-2 border-[#104179]/20">
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-none border-2 border-[#104179]/20 p-5 sm:p-6">
           <AlertDialogHeader>
-            <div className="w-14 h-14 bg-[#85c226]/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <AlertCircle className="w-7 h-7 text-[#85c226]" />
-            </div>
-            <AlertDialogTitle className="text-2xl text-[#104179] text-center">
-              Confirm Password Change
+            <AlertCircle className="mx-auto mb-2 h-8 w-8 text-[#4d7a0d]" aria-hidden="true" />
+            <AlertDialogTitle className="text-center text-xl text-[#104179] sm:text-2xl">
+              Confirm password change
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-[#104179]/70 text-center text-base">
+            <AlertDialogDescription className="text-center text-base text-[#104179]/75">
               Are you sure you want to change your password? This will immediately update your
               credentials and may log you out of other sessions.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col sm:flex-row gap-3">
+          <AlertDialogFooter className="flex-col gap-3 sm:flex-row">
             <AlertDialogCancel
               disabled={saving}
-              className="w-full sm:w-auto border-2 border-[#104179]/20 text-[#104179] hover:bg-[#104179]/5 rounded-xl h-11"
+              className="mt-0 h-11 w-full cursor-pointer rounded-none border border-[#104179]/30 text-[#104179] hover:bg-[#104179]/5 sm:w-auto"
             >
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmChange}
               disabled={saving}
-              className="w-full sm:w-auto bg-[#85c226] hover:bg-[#104179] text-white rounded-xl h-11"
+              className="h-11 w-full cursor-pointer rounded-none bg-[#85c226] font-semibold text-black hover:bg-[#76ae20] sm:w-auto"
             >
-              {saving ? 'Processing...' : 'Yes, Change Password'}
+              {saving ? 'Processing...' : 'Yes, change password'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -15,7 +15,7 @@ export default function DelegationHeader({
   isDelegateAccount?: boolean
 }) {
   const titleMap: Record<string, string> = {
-    dashboard: 'Portal Dashboard',
+    dashboard: 'Dashboard',
     register: 'Register for an Event',
     delegations: 'Delegation Management',
     payments: 'Payments & Receipts',
@@ -33,7 +33,7 @@ export default function DelegationHeader({
   }
 
   return (
-    <div className="mb-6 rounded-3xl border border-white/10 bg-[#07131f]/80 p-6 text-white shadow-[0_18px_60px_rgba(0,0,0,0.28)] backdrop-blur">
+    <div className="mb-6 border border-white/10 bg-[#07131f]/80 p-6 text-white shadow-[0_18px_60px_rgba(0,0,0,0.28)] backdrop-blur">
       <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-start gap-4">
           <button
@@ -46,10 +46,10 @@ export default function DelegationHeader({
           </button>
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-full border border-[#85c226]/20 bg-[#85c226]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-[#85c226]">
+              <span className="inline-flex items-center border border-[#85c226]/20 bg-[#85c226]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-[#85c226]">
                 Delegation portal
               </span>
-              <span className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-white/70">
+              <span className="inline-flex items-center border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-white/70">
                 {isDelegateAccount ? 'Individual' : 'Institution'}
               </span>
             </div>
@@ -65,12 +65,12 @@ export default function DelegationHeader({
           <button
             onClick={onLogout}
             disabled={loggingOut}
-            className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 transition hover:bg-white/10 disabled:opacity-50"
+            className="flex items-center cursor-pointer gap-2 border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 transition hover:bg-white/10 disabled:opacity-50"
           >
             <LogOut className="w-4 h-4" />
             <span className="hidden sm:inline">{loggingOut ? 'Logging out...' : 'Logout'}</span>
           </button>
-          <div className="hidden xl:flex items-center gap-2 rounded-2xl border border-[#85c226]/20 bg-[#85c226]/10 px-4 py-2 text-sm font-semibold text-[#85c226]">
+          <div className="hidden xl:flex items-center gap-2 border border-[#85c226]/20 bg-[#85c226]/10 px-4 py-2 text-sm font-semibold text-[#85c226]">
             <ArrowRight className="h-4 w-4" />
             Keep moving through the portal
           </div>

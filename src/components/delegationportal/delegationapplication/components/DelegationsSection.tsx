@@ -1,16 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client'
-import React from 'react'
+import React, { useState } from 'react'
 import {
   AlertTriangle,
-  CalendarDays,
   Check,
   CheckCircle2,
-  ClipboardList,
+  ChevronDown,
   CreditCard,
   Info,
   Loader2,
-  MapPin,
   Plus,
   X,
 } from 'lucide-react'
@@ -18,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import DelegatesManager from './DelegatesManager'
 import { EventOption } from './DelegationFormStep'
 
-/* ---------- types ---------- */
+/* ---------- types (unchanged) ---------- */
 
 export type UserRegistration = {
   id: string | number
@@ -58,11 +56,15 @@ interface DelegationsSectionProps {
 /* ---------- helpers ---------- */
 
 const STATE_META: Record<string, { label: string; className: string }> = {
-  draft: { label: 'Draft', className: 'bg-white/10 text-white/70' },
-  active: { label: 'Active', className: 'bg-[#104179]/70 text-white' },
-  completed: { label: 'Completed', className: 'bg-[#85c226]/15 text-[#85c226]' },
-  cancelled: { label: 'Cancelled', className: 'bg-red-400/15 text-red-300' },
+  draft: { label: 'Draft', className: 'border-white/25 text-white/70' },
+  active: { label: 'Active', className: 'border-[#104179] text-white' },
+  completed: { label: 'Completed', className: 'border-[#85c226]/60 text-[#85c226]' },
+  cancelled: { label: 'Cancelled', className: 'border-red-400/50 text-red-300' },
 }
+
+const outlineBtn =
+  'cursor-pointer rounded-none border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white'
+const primaryBtn = 'cursor-pointer rounded-none bg-[#85c226] text-black hover:bg-[#76ae20]'
 
 function resolveEvent(reg: UserRegistration, events: EventOption[]) {
   const raw: any = reg.event
@@ -82,159 +84,148 @@ function formatShortDate(value?: string) {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+function regLabel(reg: UserRegistration) {
+  return reg.registrationNumber || `#${reg.id}`
+}
+
 function StateBadge({ state }: { state?: string }) {
   const meta = STATE_META[state || 'draft'] || STATE_META.draft
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.className}`}>
+    <span className={`shrink-0 border px-2 py-0.5 text-xs font-medium ${meta.className}`}>
       {meta.label}
     </span>
   )
 }
 
-function TypeBadge({ type }: { type?: string }) {
-  if (!type) return null
-  return (
-    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white/70">
-      {type === 'individual' ? 'Individual' : 'Institution'}
-    </span>
-  )
-}
-
-/* ---------- registration card ---------- */
-
-function RegistrationCard({
-  reg,
-  events,
-  selected,
-  onSelect,
-}: {
-  reg: UserRegistration
-  events: EventOption[]
-  selected: boolean
-  onSelect: () => void
-}) {
-  const event = resolveEvent(reg, events)
-  const date = formatShortDate(event.date)
-
-  return (
-    <label className="group relative block cursor-pointer">
-      <input
-        type="radio"
-        name="active-registration"
-        checked={selected}
-        onChange={onSelect}
-        className="peer sr-only"
-      />
-      <div
-        className={`flex h-full flex-col gap-3 rounded-2xl border p-4 transition-all duration-200 peer-focus-visible:ring-4 peer-focus-visible:ring-[#85c226]/30 ${
-          selected
-            ? 'border-[#85c226]/80 bg-[#85c226]/10'
-            : 'border-white/10 bg-white/5 hover:border-white/25 hover:bg-white/[0.07]'
-        }`}
-      >
-        <div className="flex items-start gap-3 pr-8">
-          <div
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
-              selected ? 'bg-[#85c226] text-black' : 'bg-white/10 text-white/70'
-            }`}
-            aria-hidden="true"
-          >
-            <CalendarDays className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="line-clamp-2 text-base font-semibold leading-snug text-white">
-              {event.title}
-            </p>
-            <div className="mt-1.5 space-y-1 text-xs text-white/60">
-              {date && (
-                <p className="flex items-center gap-1.5">
-                  <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-                  {date}
-                </p>
-              )}
-              {event.venue && (
-                <p className="flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{event.venue}</span>
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-auto flex flex-wrap items-center gap-2">
-          <span className="rounded-md bg-black/30 px-2 py-0.5 font-mono text-xs text-white/70">
-            {reg.registrationNumber || `#${reg.id}`}
-          </span>
-          <StateBadge state={reg.registrationState} />
-        </div>
-
-        <span
-          className={`absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-full border-2 transition-all duration-200 ${
-            selected
-              ? 'border-[#85c226] bg-[#85c226] text-black'
-              : 'border-white/25 text-transparent group-hover:border-white/50'
-          }`}
-          aria-hidden="true"
-        >
-          <Check className="h-3.5 w-3.5" strokeWidth={3} />
-        </span>
-      </div>
-    </label>
-  )
-}
-
-/* ---------- small pieces ---------- */
-
-function StatTile({
-  label,
-  value,
-  highlight,
-}: {
-  label: string
-  value: number
-  highlight?: boolean
-}) {
-  return (
-    <div
-      className={`rounded-xl border p-4 ${
-        highlight ? 'border-yellow-300/30 bg-yellow-400/10' : 'border-white/10 bg-white/5'
-      }`}
-    >
-      <p className={`text-2xl font-bold ${highlight ? 'text-yellow-200' : 'text-white'}`}>
-        {value}
-      </p>
-      <p className="mt-0.5 text-sm text-white/65">{label}</p>
-    </div>
-  )
-}
+/* ---------- notice ---------- */
 
 function NoticeBanner({ notice, onDismiss }: { notice: PortalNotice; onDismiss: () => void }) {
   const isError = notice.type === 'error'
   return (
     <div
       role={isError ? 'alert' : 'status'}
-      className={`flex items-start gap-3 rounded-2xl border p-4 ${
+      className={`flex items-start gap-3 border-l-4 border-y border-r p-3 sm:p-4 ${
         isError
-          ? 'border-red-400/30 bg-red-400/10 text-red-200'
-          : 'border-[#104179] bg-[#104179]/30 text-white'
+          ? 'border-red-400 border-y-red-400/20 border-r-red-400/20 bg-red-400/10 text-red-200'
+          : 'border-[#104179] border-y-[#104179]/40 border-r-[#104179]/40 bg-[#104179]/30 text-white'
       }`}
     >
       {isError ? (
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
       ) : (
-        <Info className="mt-0.5 h-5 w-5 shrink-0" />
+        <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
       )}
-      <p className="flex-1 text-sm leading-6">{notice.message}</p>
+      <p className="min-w-0 flex-1 break-words text-sm leading-6">{notice.message}</p>
       <button
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss message"
-        className="-mr-1 -mt-1 cursor-pointer rounded-md p-1 text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+        className="-m-2 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center text-white/60 transition-colors hover:text-white"
       >
         <X className="h-4 w-4" />
       </button>
     </div>
+  )
+}
+
+/* ---------- event switcher ---------- */
+
+function EventSwitcher({
+  registrations,
+  events,
+  activeId,
+  onSelect,
+}: {
+  registrations: UserRegistration[]
+  events: EventOption[]
+  activeId: string | number | null
+  onSelect: (id: string | number) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const selected = registrations.find((r) => String(r.id) === String(activeId))
+  // With nothing chosen yet, the list must be visible so the user can pick.
+  const expanded = open || !selected
+  const selectedEvent = selected ? resolveEvent(selected, events) : null
+
+  return (
+    <section aria-label="Choose event">
+      {selected && selectedEvent && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={expanded}
+          aria-controls="registration-list"
+          className="flex w-full cursor-pointer items-center gap-3 border border-white/15 px-4 py-3 text-left transition-colors hover:border-white/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#85c226]"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-white/55">Event</p>
+            <p className="truncate text-base font-semibold text-white">{selectedEvent.title}</p>
+          </div>
+          <span className="flex shrink-0 items-center gap-1 text-sm text-[#85c226]">
+            {expanded ? 'Close' : 'Switch'}
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+      )}
+
+      {expanded && (
+        <div id="registration-list" className={selected ? 'mt-2' : ''}>
+          {!selected && (
+            <p className="mb-3 text-sm font-semibold text-white">Which event are you working on?</p>
+          )}
+          <div
+            role="radiogroup"
+            aria-label="Registrations"
+            className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
+          >
+            {registrations.map((reg) => {
+              const ev = resolveEvent(reg, events)
+              const date = formatShortDate(ev.date)
+              const isSel = String(activeId) === String(reg.id)
+              return (
+                <label key={reg.id} className="relative block cursor-pointer">
+                  <input
+                    type="radio"
+                    name="active-registration"
+                    checked={isSel}
+                    onChange={() => {
+                      onSelect(reg.id)
+                      setOpen(false)
+                    }}
+                    className="peer sr-only"
+                  />
+                  <div
+                    className={`flex items-center gap-3 border px-4 py-3 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#85c226] ${
+                      isSel
+                        ? 'border-[#85c226] bg-[#85c226]/10'
+                        : 'border-white/15 hover:border-white/40'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 break-words text-sm font-semibold text-white">
+                        {ev.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-white/60">
+                        {[regLabel(reg), date].filter(Boolean).join(', ')}
+                      </p>
+                    </div>
+                    <StateBadge state={reg.registrationState} />
+                    <Check
+                      className={`h-5 w-5 shrink-0 text-[#85c226] ${isSel ? 'opacity-100' : 'opacity-0'}`}
+                      strokeWidth={3}
+                      aria-hidden="true"
+                    />
+                  </div>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -264,13 +255,32 @@ export default function DelegationsSection({
   const unpaid = delegates.filter((d) => d.delegateState === 'pending')
   const paidCount = delegates.filter((d) => d.delegateState === 'confirmed').length
   const progress = delegates.length ? Math.round((paidCount / delegates.length) * 100) : 0
+  const hasUnpaid = unpaid.length > 0
+
+  const payLabel = paying
+    ? 'Starting payment...'
+    : `Pay for ${unpaid.length} delegate${unpaid.length === 1 ? '' : 's'}`
+
+  const details = selected
+    ? [
+        selected.registrationType === 'individual'
+          ? 'Individual'
+          : selected.registrationType === 'institution'
+            ? 'Institution'
+            : null,
+        selectedDate,
+        selectedEvent?.venue,
+      ].filter(Boolean)
+    : []
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
-        <div>
-          <h3 className="text-lg font-semibold text-white">Delegation management</h3>
-          <p className="mt-1 text-sm text-white/70">
+    // Bottom padding on mobile leaves room for the sticky pay bar
+    <div className={`space-y-5 ${hasUnpaid && selected && !loading ? 'pb-24 sm:pb-0' : ''}`}>
+      {/* header */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold text-white sm:text-xl">Delegates</h3>
+          <p className="mt-1 hidden max-w-xl text-sm text-white/70 sm:block">
             Pick the event you are working on, add its delegates, then continue to payment.
           </p>
         </div>
@@ -279,10 +289,12 @@ export default function DelegationsSection({
             type="button"
             variant="outline"
             onClick={onCreate}
-            className="cursor-pointer border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
+            aria-label="New registration"
+            className={`shrink-0 ${outlineBtn}`}
           >
             <Plus className="h-4 w-4" />
-            New registration
+            <span className="hidden sm:inline">New registration</span>
+            <span className="sm:hidden">New</span>
           </Button>
         )}
       </div>
@@ -291,28 +303,23 @@ export default function DelegationsSection({
 
       {/* loading */}
       {loading && (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/5"
-            />
-          ))}
+        <div className="space-y-3" aria-busy="true">
+          <div className="h-14 animate-pulse border border-white/10 bg-white/5" />
+          <div className="h-32 animate-pulse border border-white/10 bg-white/5" />
         </div>
       )}
 
       {/* empty */}
       {!loading && registrations.length === 0 && (
-        <div className="flex flex-col items-center rounded-2xl border-2 border-dashed border-white/15 bg-white/5 px-6 py-12 text-center">
-          <ClipboardList className="h-9 w-9 text-white/40" />
-          <p className="mt-3 text-base font-semibold text-white">No registrations yet</p>
-          <p className="mt-1 max-w-sm text-sm text-white/65">
+        <div className="border border-dashed border-white/20 px-4 py-10 text-center sm:px-6">
+          <p className="text-base font-semibold text-white">No registrations yet</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-white/65">
             Register for an event first, then come back here to add delegates and pay.
           </p>
           <Button
             type="button"
             onClick={onCreate}
-            className="mt-5 cursor-pointer bg-[#85c226] text-black hover:bg-[#76ae20]"
+            className={`mt-5 w-full sm:w-auto ${primaryBtn}`}
           >
             <Plus className="h-4 w-4" />
             Register for an event
@@ -320,139 +327,70 @@ export default function DelegationsSection({
         </div>
       )}
 
-      {/* picker (only needed when there is a choice to make) */}
+      {/* event switcher (only when there is a choice) */}
       {!loading && registrations.length > 1 && (
-        <section aria-labelledby="picker-heading">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h4 id="picker-heading" className="text-sm font-semibold text-white">
-              Which event are you working on?
-            </h4>
-            <p className="text-xs text-white/55">{registrations.length} registrations</p>
-          </div>
-          <div
-            role="radiogroup"
-            aria-labelledby="picker-heading"
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-          >
-            {registrations.map((reg) => (
-              <RegistrationCard
-                key={reg.id}
-                reg={reg}
-                events={events}
-                selected={String(activeId) === String(reg.id)}
-                onSelect={() => onSelect(reg.id)}
-              />
-            ))}
-          </div>
-        </section>
+        <EventSwitcher
+          registrations={registrations}
+          events={events}
+          activeId={activeId}
+          onSelect={onSelect}
+        />
       )}
 
-      {/* working panel */}
+      {/* working area */}
       {!loading && selected && selectedEvent && (
-        <div className="space-y-5 rounded-2xl border border-white/10 bg-white/5 p-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-sm text-white/60">You are managing delegates for</p>
-              <h4 className="mt-1 text-xl font-bold text-white sm:text-2xl">
-                {selectedEvent.title}
-              </h4>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-black/30 px-2 py-0.5 font-mono text-xs text-white/70">
-                  {selected.registrationNumber || `#${selected.id}`}
-                </span>
-                <TypeBadge type={selected.registrationType} />
-                <StateBadge state={selected.registrationState} />
-                {selectedDate && (
-                  <span className="flex items-center gap-1.5 text-xs text-white/60">
-                    <CalendarDays className="h-3.5 w-3.5" />
-                    {selectedDate}
-                  </span>
-                )}
-                {selectedEvent.venue && (
-                  <span className="flex items-center gap-1.5 text-xs text-white/60">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {selectedEvent.venue}
-                  </span>
-                )}
+        <div className="space-y-5">
+          {/* summary: who/what am I working on, and where do I stand */}
+          <div className="space-y-4 border-y border-white/15 py-4 sm:border sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                {/* title is already shown in the switcher when there are several registrations */}
+                <h4
+                  className={`break-words text-lg font-bold text-white sm:text-xl ${
+                    registrations.length > 1 ? 'sr-only sm:not-sr-only' : ''
+                  }`}
+                >
+                  {selectedEvent.title}
+                </h4>
+                <p className="mt-1 break-all text-sm text-white/65">{regLabel(selected)}</p>
               </div>
+              <StateBadge state={selected.registrationState} />
             </div>
 
-            {unpaid.length > 0 && (
-              <Button
-                onClick={onStartPayment}
-                disabled={loadingDelegates || paying}
-                className="w-full cursor-pointer bg-[#85c226] text-black hover:bg-[#76ae20] sm:w-auto"
-              >
-                {paying ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CreditCard className="h-4 w-4" />
-                )}
-                {paying
-                  ? 'Starting payment...'
-                  : `Pay for ${unpaid.length} delegate${unpaid.length === 1 ? '' : 's'}`}
-              </Button>
+            {details.length > 0 && (
+              <p className="break-words text-sm text-white/60">{details.join(', ')}</p>
             )}
-          </div>
 
-          {isCompleted && (
-            <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#85c226]/30 bg-[#85c226]/10 p-4">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#85c226]" />
-                <div>
-                  <h4 className="font-semibold text-white">Registration completed</h4>
-                  <p className="mt-1 text-sm leading-6 text-white/70">
-                    {unpaid.length > 0
-                      ? `You have ${unpaid.length} new delegate${unpaid.length === 1 ? '' : 's'} awaiting payment.`
-                      : 'You can still add more delegates below; you will only pay for the new ones.'}
-                  </p>
-                </div>
-              </div>
-              <Button
-                onClick={onViewPayments}
-                className="cursor-pointer bg-[#85c226] text-black hover:bg-[#76ae20]"
-              >
-                View payment history
-              </Button>
-            </div>
-          )}
-
-          {/* progress */}
-          <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <StatTile label="Delegates added" value={loadingDelegates ? 0 : delegates.length} />
-              <StatTile label="Paid" value={paidCount} />
-              <StatTile
-                label="Awaiting payment"
-                value={unpaid.length}
-                highlight={unpaid.length > 0}
-              />
-            </div>
+            {/* progress */}
             <div>
-              <div className="mb-1.5 flex items-center justify-between text-xs text-white/65">
-                <span>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="text-white">
                   {loadingDelegates
                     ? 'Loading delegates...'
                     : delegates.length
-                      ? `${paidCount} of ${delegates.length} delegates paid`
-                      : 'Add your first delegate below'}
+                      ? `${paidCount} of ${delegates.length} paid`
+                      : 'No delegates yet'}
                 </span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 font-semibold ${
-                    unpaid.length
-                      ? 'bg-yellow-400/15 text-yellow-200'
-                      : 'bg-[#85c226]/15 text-[#85c226]'
-                  }`}
-                >
-                  {unpaid.length
-                    ? 'Payment needed'
-                    : delegates.length
-                      ? 'Up to date'
-                      : 'Add delegates'}
-                </span>
+                {!loadingDelegates && (
+                  <span
+                    className={`font-semibold ${
+                      hasUnpaid
+                        ? 'text-yellow-200'
+                        : delegates.length
+                          ? 'text-[#85c226]'
+                          : 'text-white/60'
+                    }`}
+                  >
+                    {hasUnpaid
+                      ? `${unpaid.length} awaiting payment`
+                      : delegates.length
+                        ? 'Up to date'
+                        : 'Add your first below'}
+                  </span>
+                )}
               </div>
               <div
-                className="h-2 overflow-hidden rounded-full bg-white/10"
+                className="mt-2 h-1.5 bg-white/10"
                 role="progressbar"
                 aria-label="Delegates paid"
                 aria-valuemin={0}
@@ -460,12 +398,47 @@ export default function DelegationsSection({
                 aria-valuenow={progress}
               >
                 <div
-                  className="h-full rounded-full bg-[#85c226] transition-all duration-500"
+                  className="h-full bg-[#85c226] transition-all duration-500"
                   style={{ width: `${progress}%` }}
                 />
               </div>
             </div>
+
+            {/* desktop pay button (mobile uses the sticky bar below) */}
+            {hasUnpaid && (
+              <Button
+                onClick={onStartPayment}
+                disabled={loadingDelegates || paying}
+                className={`hidden sm:inline-flex ${primaryBtn}`}
+              >
+                {paying ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CreditCard className="h-4 w-4" />
+                )}
+                {payLabel}
+              </Button>
+            )}
           </div>
+
+          {/* completed: slim, one line of context plus a quiet link */}
+          {isCompleted && (
+            <div className="flex items-center gap-3 border-l-4 border-[#85c226] bg-[#85c226]/10 px-3 py-2.5 sm:px-4">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-[#85c226]" aria-hidden="true" />
+              <p className="min-w-0 flex-1 text-sm text-white/80">
+                {hasUnpaid
+                  ? 'Registration completed. New delegates need payment.'
+                  : 'Registration completed. New delegates are paid for separately.'}
+              </p>
+              <button
+                type="button"
+                onClick={onViewPayments}
+                className="shrink-0 cursor-pointer py-2 text-sm font-medium text-[#85c226] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#85c226]"
+              >
+                Payments
+              </button>
+            </div>
+          )}
 
           <DelegatesManager
             registrationId={selected.id}
@@ -474,6 +447,24 @@ export default function DelegationsSection({
             loadingDelegates={loadingDelegates}
             onDelegateChange={onDelegateChange}
           />
+        </div>
+      )}
+
+      {/* mobile sticky pay bar: the one action that matters, always in reach */}
+      {!loading && selected && hasUnpaid && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/15 bg-[#0b1220]/95 px-4 pt-3 backdrop-blur sm:hidden pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <Button
+            onClick={onStartPayment}
+            disabled={loadingDelegates || paying}
+            className={`h-12 w-full text-base ${primaryBtn}`}
+          >
+            {paying ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <CreditCard className="h-5 w-5" />
+            )}
+            {payLabel}
+          </Button>
         </div>
       )}
     </div>

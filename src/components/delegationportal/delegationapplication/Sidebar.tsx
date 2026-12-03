@@ -1,12 +1,4 @@
-import {
-  FileText,
-  Users,
-  X,
-  SettingsIcon,
-  LayoutDashboard,
-  Home,
-  ReceiptText,
-} from 'lucide-react'
+import { FileText, Users, X, SettingsIcon, LayoutDashboard, Home, ReceiptText } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 
@@ -88,7 +80,7 @@ export function Sidebar({
         <div className="px-6 pt-5 pb-3">
           <Link
             href="/"
-            className="flex items-center justify-between rounded-2xl border border-[#85c226]/20 bg-[#104179]/20 px-4 py-3 text-sm font-semibold text-white transition hover:border-[#85c226]/40 hover:bg-[#104179]/30"
+            className="flex items-center justify-between border border-[#85c226]/20 bg-[#104179]/20 px-4 py-3 text-sm font-semibold text-white transition hover:border-[#85c226]/40 hover:bg-[#104179]/30"
             onClick={onClose}
           >
             <span className="flex items-center gap-3">
@@ -115,7 +107,7 @@ export function Sidebar({
                     }
                   }}
                   disabled={isDisabled}
-                  className={`group w-full rounded-2xl px-4 py-3 transition-all duration-200 ${
+                  className={`group w-full px-4 py-3 transition-all duration-200 ${
                     isActive
                       ? 'bg-white text-[#0d0d0d] shadow-[0_12px_30px_rgba(0,0,0,0.24)]'
                       : isDisabled
@@ -128,7 +120,7 @@ export function Sidebar({
                       className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${
                         isActive
                           ? 'border-[#85c226]/30 bg-[#104179] text-white'
-                          : 'border-white/10 bg-white/5 text-[#85c226] group-hover:border-white/20'
+                          : 'border-white/10 text-[#85c226] group-hover:border-white/20'
                       }`}
                     >
                       <Icon className="w-5 h-5" />
@@ -146,7 +138,6 @@ export function Sidebar({
                         </span>
                       )}
                     </div>
-                    {isActive && <div className="h-2.5 w-2.5 rounded-full bg-[#85c226]" />}
                   </div>
                 </button>
               )

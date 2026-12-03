@@ -3,8 +3,17 @@
 import { useMemo, useState } from 'react'
 import { FileSpreadsheet, Upload } from 'lucide-react'
 
-const TEMPLATE = 'fullName,email,phone,gender,gradeLevel,organ,committee\nJane Doe,jane@example.com,+254700000000,female,Grade 10,General Assembly,United Nations Security Council\n'
-const REQUIRED_HEADERS = ['fullname', 'email', 'phone', 'gender', 'gradelevel', 'organ', 'committee']
+const TEMPLATE =
+  'fullName,email,phone,gender,gradeLevel,organ,committee\nJane Doe,jane@example.com,+254700000000,female,Grade 10,General Assembly,United Nations Security Council\n'
+const REQUIRED_HEADERS = [
+  'fullname',
+  'email',
+  'phone',
+  'gender',
+  'gradelevel',
+  'organ',
+  'committee',
+]
 
 type ImportRow = {
   fullName: string
@@ -68,7 +77,11 @@ export default function BulkDelegateImport({
   const [rows, setRows] = useState<ImportRow[]>([])
   const [fileName, setFileName] = useState('')
   const [error, setError] = useState('')
-  const [result, setResult] = useState<{ created: number; failed: number; results: Array<{ row: number; status: string; message: string }> } | null>(null)
+  const [result, setResult] = useState<{
+    created: number
+    failed: number
+    results: Array<{ row: number; status: string; message: string }>
+  } | null>(null)
   const [uploading, setUploading] = useState(false)
 
   const preview = useMemo(() => rows.slice(0, 5), [rows])
@@ -84,16 +97,29 @@ export default function BulkDelegateImport({
     }
     try {
       const parsed = parseCsv(await file.text())
-      if (parsed.length < 2) throw new Error('The CSV must contain a header row and at least one delegate.')
-      const headers = parsed[0].map((header) => header.replace(/^\uFEFF/, '').trim().toLowerCase())
+      if (parsed.length < 2)
+        throw new Error('The CSV must contain a header row and at least one delegate.')
+      const headers = parsed[0].map((header) =>
+        header
+          .replace(/^\uFEFF/, '')
+          .trim()
+          .toLowerCase(),
+      )
       if (REQUIRED_HEADERS.some((header) => !headers.includes(header))) {
-        throw new Error('The CSV must include these columns: fullName, email, phone, gender, gradeLevel, organ, committee.')
+        throw new Error(
+          'The CSV must include these columns: fullName, email, phone, gender, gradeLevel, organ, committee.',
+        )
       }
       const mapped = parsed.slice(1).map((values) => {
         const value = (key: string) => values[headers.indexOf(key)] ?? ''
         return {
-          fullName: value('fullname'), email: value('email'), phone: value('phone'),
-          gender: value('gender'), gradeLevel: value('gradelevel'), organ: value('organ'), committee: value('committee'),
+          fullName: value('fullname'),
+          email: value('email'),
+          phone: value('phone'),
+          gender: value('gender'),
+          gradeLevel: value('gradelevel'),
+          organ: value('organ'),
+          committee: value('committee'),
         }
       })
       if (mapped.length > 250) throw new Error('Upload no more than 250 delegates at a time.')
@@ -125,36 +151,102 @@ export default function BulkDelegateImport({
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-white/10 bg-white/[0.04] p-4">
+    <section className="space-y-4 border border-white/10 bg-white/[0.04] p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h4 className="flex items-center gap-2 font-semibold text-white"><FileSpreadsheet className="h-4 w-4 text-[#85c226]" /> Add delegates from CSV</h4>
-          <p className="mt-1 text-xs text-white/65">Import up to 250 students at once. Organ and committee names must match the event options.</p>
+          <h4 className="flex items-center gap-2 font-semibold text-white">
+            <FileSpreadsheet className="h-4 w-4 text-[#85c226]" /> Add delegates from CSV
+          </h4>
+          <p className="mt-1 text-xs text-white/65">
+            Import up to 250 students at once. Organ and committee names must match the event
+            options.
+          </p>
         </div>
-        <button type="button" onClick={downloadTemplate} className="text-sm font-semibold text-[#85c226] underline underline-offset-4">Download template</button>
+        <button
+          type="button"
+          onClick={downloadTemplate}
+          className="text-sm font-semibold text-[#85c226] underline underline-offset-4"
+        >
+          Download template
+        </button>
       </div>
 
       <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-white/25 bg-white/5 px-4 py-5 text-sm text-white/80 hover:border-[#85c226]/60">
         <Upload className="h-4 w-4" />
         {fileName || 'Choose a CSV file'}
-        <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => handleFile(event.target.files?.[0])} />
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          className="sr-only"
+          onChange={(event) => handleFile(event.target.files?.[0])}
+        />
       </label>
 
       {rows.length > 0 && (
         <div className="space-y-3">
-          <p className="text-sm text-white/80">{rows.length} delegate row(s) ready. Previewing the first {preview.length}.</p>
+          <p className="text-sm text-white/80">
+            {rows.length} delegate row(s) ready. Previewing the first {preview.length}.
+          </p>
           <div className="overflow-x-auto rounded-lg border border-white/10">
             <table className="w-full min-w-[600px] text-left text-xs">
-              <thead className="bg-white/10 text-white/70"><tr>{['Name', 'Email', 'Grade', 'Organ', 'Committee'].map((label) => <th key={label} className="px-3 py-2">{label}</th>)}</tr></thead>
-              <tbody>{preview.map((row, index) => <tr key={`${row.email}-${index}`} className="border-t border-white/10 text-white/85"><td className="px-3 py-2">{row.fullName}</td><td className="px-3 py-2">{row.email || '—'}</td><td className="px-3 py-2">{row.gradeLevel}</td><td className="px-3 py-2">{row.organ || '—'}</td><td className="px-3 py-2">{row.committee || '—'}</td></tr>)}</tbody>
+              <thead className="bg-white/10 text-white/70">
+                <tr>
+                  {['Name', 'Email', 'Grade', 'Organ', 'Committee'].map((label) => (
+                    <th key={label} className="px-3 py-2">
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {preview.map((row, index) => (
+                  <tr
+                    key={`${row.email}-${index}`}
+                    className="border-t border-white/10 text-white/85"
+                  >
+                    <td className="px-3 py-2">{row.fullName}</td>
+                    <td className="px-3 py-2">{row.email || '—'}</td>
+                    <td className="px-3 py-2">{row.gradeLevel}</td>
+                    <td className="px-3 py-2">{row.organ || '—'}</td>
+                    <td className="px-3 py-2">{row.committee || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
           </div>
-          <button type="button" disabled={uploading} onClick={importRows} className="rounded-lg bg-[#85c226] px-4 py-2.5 text-sm font-semibold text-[#07131f] disabled:opacity-50">{uploading ? 'Importing…' : `Import ${rows.length} delegates`}</button>
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={importRows}
+            className="rounded-lg bg-[#85c226] px-4 py-2.5 text-sm font-semibold text-[#07131f] disabled:opacity-50"
+          >
+            {uploading ? 'Importing…' : `Import ${rows.length} delegates`}
+          </button>
         </div>
       )}
 
-      {error && <p role="alert" className="rounded-lg border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
-      {result && <div className="space-y-2 rounded-lg border border-white/10 bg-white/5 p-3 text-sm"><p className="font-semibold text-white">Import complete: {result.created} added, {result.failed} failed.</p>{result.results.filter((item) => item.status === 'error').map((item) => <p key={item.row} className="text-xs text-red-200">CSV row {item.row}: {item.message}</p>)}</div>}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-200"
+        >
+          {error}
+        </p>
+      )}
+      {result && (
+        <div className="space-y-2 rounded-lg border border-white/10 bg-white/5 p-3 text-sm">
+          <p className="font-semibold text-white">
+            Import complete: {result.created} added, {result.failed} failed.
+          </p>
+          {result.results
+            .filter((item) => item.status === 'error')
+            .map((item) => (
+              <p key={item.row} className="text-xs text-red-200">
+                CSV row {item.row}: {item.message}
+              </p>
+            ))}
+        </div>
+      )}
     </section>
   )
 }
