@@ -324,6 +324,14 @@ export interface Delegate {
   institutionName?: string | null;
   organ?: (number | null) | Organ;
   committee?: (number | null) | Committee;
+  /**
+   * Set when a CSV import contains placement details that need teacher review.
+   */
+  importNeedsReview?: boolean | null;
+  /**
+   * CSV import issues that the teacher should resolve.
+   */
+  importIssues?: string | null;
   delegateState: 'pending' | 'confirmed' | 'cancelled';
   updatedAt: string;
   createdAt: string;
@@ -1081,6 +1089,8 @@ export interface DelegatesSelect<T extends boolean = true> {
   institutionName?: T;
   organ?: T;
   committee?: T;
+  importNeedsReview?: T;
+  importIssues?: T;
   delegateState?: T;
   updatedAt?: T;
   createdAt?: T;

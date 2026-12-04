@@ -95,6 +95,19 @@ export const Delegates: CollectionConfig = {
     },
 
     {
+      name: 'importNeedsReview',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        description: 'Set when a CSV import contains placement details that need teacher review.',
+      },
+    },
+    {
+      name: 'importIssues',
+      type: 'textarea',
+      admin: { description: 'CSV import issues that the teacher should resolve.' },
+    },
+    {
       name: 'delegateState',
       type: 'select',
       required: true,

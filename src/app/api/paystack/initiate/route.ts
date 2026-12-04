@@ -1,27 +1,28 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import crypto from 'crypto'
 
+function relationshipId(value: unknown): number | undefined {
+  if (value == null) return undefined
+  const raw = typeof value === 'object' ? (value as { id?: unknown }).id : value
+  const id = Number(raw)
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined
+}
+
 export async function POST(req: Request) {
   const payload = await getPayload({ config })
-
-  const { user } = await payload.auth({
-    headers: req.headers,
-  })
+  const { user } = await payload.auth({ headers: req.headers })
 
   if (!user || user.collection !== 'users') {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
   }
-
   if (!user.email) {
     return NextResponse.json({ message: 'User email missing' }, { status: 400 })
   }
 
-  let body: {
-    registrationId?: number | string
-  }
-
+  let body: { registrationId?: number | string }
   try {
     body = await req.json()
   } catch {
@@ -29,53 +30,36 @@ export async function POST(req: Request) {
   }
 
   const registrationId = Number(body.registrationId)
-
   if (!Number.isInteger(registrationId) || registrationId <= 0) {
     return NextResponse.json({ message: 'Invalid registration ID' }, { status: 400 })
   }
-
   if (!process.env.PAYSTACK_SECRET_KEY) {
     return NextResponse.json({ message: 'Paystack key missing' }, { status: 500 })
   }
 
+  let createdInvoiceId: number | string | undefined
+  let createdPaymentId: number | string | undefined
+
   try {
-    /**
-     * 1. Find registration
-     */
     const registration = await payload.findByID({
       collection: 'registrations',
       id: registrationId,
       depth: 1,
     })
-
     if (!registration) {
       return NextResponse.json({ message: 'Registration not found' }, { status: 404 })
     }
 
-    /**
-     * 2. Make sure the authenticated user owns
-     *    the registration.
-     */
-    const registeredBy =
-      typeof registration.registeredBy === 'object'
-        ? registration.registeredBy.id
-        : registration.registeredBy
-
+    const registeredBy = relationshipId(registration.registeredBy)
     if (String(registeredBy) !== String(user.id)) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 })
     }
 
-    /**
-     * 2b. Count billable (unpaid) delegates on the server. Never trust a
-     *     client-supplied count: it decides how much the user is charged.
-     */
     const delegatesResult = await payload.find({
       collection: 'delegates',
       where: {
         and: [
           { registration: { equals: registration.id } },
-          // Only delegates that have not been paid for yet. Confirmed
-          // delegates were covered by an earlier payment.
           { delegateState: { equals: 'pending' } },
         ],
       },
@@ -84,76 +68,135 @@ export async function POST(req: Request) {
       overrideAccess: true,
     })
 
-    const delegateCount = delegatesResult.docs.length
-
-    if (delegateCount <= 0) {
+    const pendingDelegates = delegatesResult.docs as Array<Record<string, any>>
+    if (pendingDelegates.length === 0) {
       return NextResponse.json(
-        { message: 'There are no unpaid delegates on this registration' },
+        { message: 'There are no unpaid delegates on this registration.' },
         { status: 400 },
       )
     }
 
-    // Link the invoice to the delegates' batch when they all share one, so
-    // the verify step can mark that batch paid.
+    // Payment must never proceed while imported delegate data is awaiting review.
+    const placementRequired = registration.registrationType === 'institution'
+    const eventIdForPlacement = relationshipId(registration.event)
+    const availableCommitteeIds = new Set<number>()
+    if (placementRequired && eventIdForPlacement) {
+      const eventCommitteeRows = await payload.find({
+        collection: 'event-committees',
+        where: {
+          and: [{ event: { equals: eventIdForPlacement } }, { available: { equals: true } }],
+        },
+        limit: 0,
+        depth: 0,
+        overrideAccess: true,
+      })
+      for (const row of eventCommitteeRows.docs as Array<Record<string, any>>) {
+        const committeeId = relationshipId(row.committee)
+        if (committeeId) availableCommitteeIds.add(committeeId)
+      }
+    }
+    const blockedDelegates: Array<{ id: number | string; fullName: string; issues: string[] }> = []
+
+    for (const delegate of pendingDelegates) {
+      const issues: string[] = []
+      if (!String(delegate.fullName ?? '').trim()) issues.push('Full name is required.')
+      if (!String(delegate.gradeLevel ?? '').trim()) issues.push('Grade level is required.')
+      if (!String(delegate.gender ?? '').trim()) issues.push('Gender is required.')
+      if (delegate.importNeedsReview) {
+        const savedIssues = String(delegate.importIssues ?? '').trim()
+        issues.push(savedIssues || 'Delegate information needs review.')
+      }
+
+      if (placementRequired) {
+        const organId = relationshipId(delegate.organ)
+        const committeeId = relationshipId(delegate.committee)
+        if (!organId) issues.push('An organ must be selected.')
+        if (!committeeId) issues.push('A committee must be selected.')
+
+        if (organId) {
+          const organ = await payload
+            .findByID({
+              collection: 'organs',
+              id: organId,
+              depth: 0,
+              overrideAccess: true,
+            })
+            .catch(() => null)
+          if (!organ || organ.active === false) issues.push('The selected organ is unavailable.')
+        }
+        if (committeeId) {
+          const committee = await payload
+            .findByID({
+              collection: 'committees',
+              id: committeeId,
+              depth: 0,
+              overrideAccess: true,
+            })
+            .catch(() => null)
+          if (!committee) {
+            issues.push('The selected committee no longer exists.')
+          } else if (String(relationshipId(committee.organ)) !== String(organId)) {
+            issues.push('The selected committee does not belong to the selected organ.')
+          } else if (!availableCommitteeIds.has(committeeId)) {
+            issues.push('The selected committee is not available for this event.')
+          }
+        }
+      }
+
+      if (issues.length) {
+        blockedDelegates.push({
+          id: delegate.id,
+          fullName: String(delegate.fullName ?? 'Unnamed delegate'),
+          issues: [...new Set(issues)],
+        })
+      }
+    }
+
+    if (blockedDelegates.length) {
+      return NextResponse.json(
+        {
+          code: 'DELEGATES_NOT_PAYMENT_READY',
+          message:
+            'Payment cannot start because some delegates need corrections. Fix the listed records and try again.',
+          blockedCount: blockedDelegates.length,
+          blockedDelegates,
+        },
+        { status: 409 },
+      )
+    }
+
     const batchIds = Array.from(
       new Set(
-        delegatesResult.docs
-          .map((d) => (typeof d.batch === 'object' && d.batch ? d.batch.id : d.batch))
-          .filter((id) => id != null),
+        pendingDelegates
+          .map((delegate) => relationshipId(delegate.batch))
+          .filter((id): id is number => id != null),
       ),
     )
-    const invoiceBatchId = batchIds.length === 1 ? (batchIds[0] as number) : undefined
+    const invoiceBatchId = batchIds.length === 1 ? batchIds[0] : undefined
 
-    /**
-     * 3. Get event
-     */
     const event =
       typeof registration.event === 'object'
         ? registration.event
-        : await payload.findByID({
-            collection: 'events',
-            id: registration.event,
-            depth: 0,
-          })
-
+        : await payload.findByID({ collection: 'events', id: registration.event, depth: 0 })
     if (!event) {
       return NextResponse.json({ message: 'Event not found' }, { status: 404 })
     }
 
-    /**
-     * 4. Get event price
-     */
     const pricePerDelegate = Number(event.cost)
-
     if (!Number.isFinite(pricePerDelegate) || pricePerDelegate <= 0) {
       return NextResponse.json({ message: 'Event has an invalid price' }, { status: 400 })
     }
 
     const currency = event.currency || 'KES'
-
-    /**
-     * 5. Calculate invoice
-     *
-     * Example:
-     * 1500 × 5 = 7500
-     */
-    const subtotal = pricePerDelegate * delegateCount
+    const subtotal = pricePerDelegate * pendingDelegates.length
     const discount = 0
     const tax = 0
     const total = subtotal - discount + tax
-
-    if (total <= 0) {
+    if (!Number.isFinite(total) || total <= 0) {
       return NextResponse.json({ message: 'Invalid invoice total' }, { status: 400 })
     }
 
-    /**
-     * 6. Generate invoice number
-     */
     const invoiceNumber = `GLUNSINV-${crypto.randomUUID()}`
-
-    /**
-     * 7. Create invoice
-     */
     const invoice = await payload.create({
       collection: 'invoices',
       data: {
@@ -170,17 +213,12 @@ export async function POST(req: Request) {
         amountPaid: 0,
         balanceDue: total,
       },
+      overrideAccess: true,
     })
+    createdInvoiceId = invoice.id
 
-    /**
-     * 8. Generate payment number/reference
-     */
     const paymentNumber = `GLUNSPAY-${crypto.randomUUID()}`
     const transactionReference = `REG-${registration.id}-${crypto.randomUUID()}`
-
-    /**
-     * 9. Create pending payment
-     */
     const payment = await payload.create({
       collection: 'payments',
       data: {
@@ -193,16 +231,10 @@ export async function POST(req: Request) {
         paymentState: 'pending',
         initiatedAt: new Date().toISOString(),
       },
+      overrideAccess: true,
     })
+    createdPaymentId = payment.id
 
-    /**
-     * 10. Convert KES to smallest currency unit
-     */
-    const amountInSubunit = Math.round(total * 100)
-
-    /**
-     * 11. Initialize Paystack
-     */
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
       headers: {
@@ -211,12 +243,10 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify({
         email: user.email,
-        amount: amountInSubunit,
+        amount: Math.round(total * 100),
         currency,
         reference: transactionReference,
-
         callback_url: `${process.env.PAYLOAD_URL}/api/paystack/verify`,
-
         metadata: {
           paymentId: payment.id,
           invoiceId: invoice.id,
@@ -225,47 +255,40 @@ export async function POST(req: Request) {
       }),
     })
 
-    const data = await response.json()
-
-    console.log('Paystack response:', {
-      status: response.status,
-      ok: response.ok,
-      data,
-    })
-
-    if (!response.ok || !data?.status) {
-      await payload.update({
-        collection: 'payments',
-        id: payment.id,
-        data: {
-          paymentState: 'failed',
-          providerResponse: data,
-        },
-      })
-
+    const data = await response.json().catch(() => null)
+    if (!response.ok || !data?.status || !data?.data?.authorization_url) {
+      const failure = data ?? { message: 'Paystack returned an unreadable response.' }
+      await Promise.all([
+        payload.update({
+          collection: 'payments',
+          id: payment.id,
+          data: { paymentState: 'failed', providerResponse: failure },
+          overrideAccess: true,
+        }),
+        payload.update({
+          collection: 'invoices',
+          id: invoice.id,
+          data: { invoiceState: 'void' },
+          overrideAccess: true,
+        }),
+      ])
       return NextResponse.json(
         {
-          message: data?.message || 'Paystack initialization failed',
-          paystackResponse: data,
+          message:
+            failure.message ||
+            'Paystack initialization failed. No payment is pending; please try again.',
         },
-        { status: 400 },
+        { status: 502 },
       )
     }
 
-    /**
-     * 13. Save Paystack response for auditing
-     */
     await payload.update({
       collection: 'payments',
       id: payment.id,
-      data: {
-        providerResponse: data.data,
-      },
+      data: { providerResponse: data.data },
+      overrideAccess: true,
     })
 
-    /**
-     * 14. Return authorization URL
-     */
     return NextResponse.json({
       authorization_url: data.data.authorization_url,
       access_code: data.data.access_code,
@@ -278,6 +301,39 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error('Paystack initialization error:', error)
 
-    return NextResponse.json({ message: 'Payment initialization failed' }, { status: 500 })
+    // Network/provider exceptions must not leave an invoice issued or payment pending.
+    const cleanup: Promise<unknown>[] = []
+    if (createdPaymentId != null) {
+      cleanup.push(
+        payload
+          .update({
+            collection: 'payments',
+            id: createdPaymentId,
+            data: {
+              paymentState: 'failed',
+              providerResponse: { message: 'Paystack initialization did not complete.' },
+            },
+            overrideAccess: true,
+          })
+          .catch((cleanupError) => console.error('Could not mark payment failed:', cleanupError)),
+      )
+    }
+    if (createdInvoiceId != null) {
+      cleanup.push(
+        payload
+          .update({
+            collection: 'invoices',
+            id: createdInvoiceId,
+            data: { invoiceState: 'void' },
+            overrideAccess: true,
+          })
+          .catch((cleanupError) => console.error('Could not void invoice:', cleanupError)),
+      )
+    }
+    await Promise.all(cleanup)
+    return NextResponse.json(
+      { message: 'Payment initialization failed. No payment is pending; please try again.' },
+      { status: 502 },
+    )
   }
 }

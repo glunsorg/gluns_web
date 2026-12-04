@@ -80,7 +80,9 @@ export default function BulkDelegateImport({
   const [result, setResult] = useState<{
     created: number
     failed: number
-    results: Array<{ row: number; status: string; message: string }>
+    flagged?: number
+    duplicates?: number
+    results: Array<{ row: number; status: string; message: string; issues?: string[] }>
   } | null>(null)
   const [uploading, setUploading] = useState(false)
 
@@ -158,8 +160,8 @@ export default function BulkDelegateImport({
             <FileSpreadsheet className="h-4 w-4 text-[#85c226]" /> Add delegates from CSV
           </h4>
           <p className="mt-1 text-xs text-white/65">
-            Import up to 250 students at once. Organ and committee names must match the event
-            options.
+            Import up to 250 students at once. Invalid placement choices can be corrected after
+            import; duplicate emails are skipped.
           </p>
         </div>
         <button
@@ -236,13 +238,18 @@ export default function BulkDelegateImport({
       {result && (
         <div className="space-y-2 rounded-lg border border-white/10 bg-white/5 p-3 text-sm">
           <p className="font-semibold text-white">
-            Import complete: {result.created} added, {result.failed} failed.
+            Import complete: {result.created} added, {result.flagged ?? 0} need review,{' '}
+            {result.duplicates ?? 0} duplicates skipped, {result.failed} failed.
           </p>
           {result.results
-            .filter((item) => item.status === 'error')
+            .filter((item) => item.status !== 'created' || item.issues?.length)
             .map((item) => (
-              <p key={item.row} className="text-xs text-red-200">
+              <p
+                key={item.row}
+                className={`text-xs ${item.status === 'error' ? 'text-red-200' : item.status === 'duplicate' ? 'text-yellow-200' : 'text-amber-200'}`}
+              >
                 CSV row {item.row}: {item.message}
+                {item.issues?.length ? ` ${item.issues.join(' ')}` : ''}
               </p>
             ))}
         </div>

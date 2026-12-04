@@ -228,6 +228,56 @@ export async function POST(req: Request) {
       }
     }
 
+    // Prevent duplicate delegates within this registration for manual entry too.
+    // Email is the primary key; normalized name + phone is the fallback.
+    const incomingEmail = String(body?.email ?? '')
+      .trim()
+      .toLowerCase()
+    const incomingPhone = String(body?.phone ?? body?.phoneNumber ?? '').replace(/\D/g, '')
+    const incomingName = String(body?.fullName ?? '')
+      .trim()
+      .toLocaleLowerCase()
+
+    if (incomingEmail && !/^\S+@\S+\.\S+$/.test(incomingEmail)) {
+      return NextResponse.json({ message: 'Email address is invalid.' }, { status: 400 })
+    }
+
+    const existingForRegistration = await payload.find({
+      collection: 'delegates',
+      where: { registration: { equals: registrationId } },
+      limit: 0,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    const duplicate = (existingForRegistration.docs as any[]).find((delegate) => {
+      const existingEmail = String(delegate.email ?? '')
+        .trim()
+        .toLowerCase()
+      const existingPhone = String(delegate.phone ?? '').replace(/\D/g, '')
+      const existingName = String(delegate.fullName ?? '')
+        .trim()
+        .toLocaleLowerCase()
+      return (
+        (incomingEmail && existingEmail === incomingEmail) ||
+        (incomingName &&
+          incomingPhone &&
+          existingName === incomingName &&
+          existingPhone === incomingPhone)
+      )
+    })
+
+    if (duplicate) {
+      return NextResponse.json(
+        {
+          message:
+            'A delegate with this email address or matching name and phone number is already registered.',
+          duplicateDelegateId: duplicate.id,
+        },
+        { status: 409 },
+      )
+    }
+
     const incomingBatch = toRelationshipId(body?.batch)
     let batch: number
     if (incomingBatch != null) {

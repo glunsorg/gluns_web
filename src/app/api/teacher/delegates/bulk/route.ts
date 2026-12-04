@@ -59,10 +59,16 @@ export async function POST(request: Request) {
     const rows = body?.rows
 
     if (!Number.isInteger(registrationId) || registrationId <= 0 || !Array.isArray(rows)) {
-      return NextResponse.json({ message: 'A valid registration and delegate rows are required.' }, { status: 400 })
+      return NextResponse.json(
+        { message: 'A valid registration and delegate rows are required.' },
+        { status: 400 },
+      )
     }
     if (rows.length < 1 || rows.length > 250) {
-      return NextResponse.json({ message: 'Upload between 1 and 250 delegates at a time.' }, { status: 400 })
+      return NextResponse.json(
+        { message: 'Upload between 1 and 250 delegates at a time.' },
+        { status: 400 },
+      )
     }
 
     const registration = await getOwnedRegistration(payload, user, registrationId)
@@ -70,32 +76,82 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Institution registration not found.' }, { status: 404 })
     }
     if (!isAdminUser(user) && !user.roles?.includes('teacher')) {
-      return NextResponse.json({ message: 'Only school accounts can bulk-add delegates.' }, { status: 403 })
+      return NextResponse.json(
+        { message: 'Only school accounts can bulk-add delegates.' },
+        { status: 403 },
+      )
     }
 
     const eventIdValue = relationId(registration.event)
-    if (!eventIdValue) return NextResponse.json({ message: 'The registration has no event.' }, { status: 400 })
+    if (!eventIdValue)
+      return NextResponse.json({ message: 'The registration has no event.' }, { status: 400 })
     const eventId = toDatabaseId(eventIdValue, 'Event')
 
     const [organsResult, eventCommitteesResult] = await Promise.all([
-      payload.find({ collection: 'organs', where: { active: { equals: true } }, limit: 0, depth: 0 }),
-      payload.find({ collection: 'event-committees', where: { event: { equals: eventId }, available: { equals: true } }, limit: 0, depth: 1 }),
+      payload.find({
+        collection: 'organs',
+        where: { active: { equals: true } },
+        limit: 0,
+        depth: 0,
+      }),
+      payload.find({
+        collection: 'event-committees',
+        where: { event: { equals: eventId }, available: { equals: true } },
+        limit: 0,
+        depth: 1,
+      }),
     ])
     const organs = organsResult.docs
     const committees = eventCommitteesResult.docs
-      .map((entry: any) => typeof entry.committee === 'object' ? entry.committee : null)
+      .map((entry: any) => (typeof entry.committee === 'object' ? entry.committee : null))
       .filter(Boolean)
 
     const institutionIdValue = relationId(registration.institution) ?? relationId(user.institution)
-    const institutionId = institutionIdValue == null
-      ? undefined
-      : toDatabaseId(institutionIdValue, 'Institution')
+    const institutionId =
+      institutionIdValue == null ? undefined : toDatabaseId(institutionIdValue, 'Institution')
     const institutionRecord = institutionId
-      ? await payload.findByID({ collection: 'institutions', id: institutionId, depth: 0, overrideAccess: true }).catch(() => null)
+      ? await payload
+          .findByID({
+            collection: 'institutions',
+            id: institutionId,
+            depth: 0,
+            overrideAccess: true,
+          })
+          .catch(() => null)
       : null
-    const institutionName = institutionRecord?.name ?? (typeof user.institution === 'object' ? user.institution?.name : user.institutionName)
+    const institutionName =
+      institutionRecord?.name ??
+      (typeof user.institution === 'object' ? user.institution?.name : user.institutionName)
+    const existingResult = await payload.find({
+      collection: 'delegates',
+      where: { registration: { equals: registrationId } },
+      limit: 0,
+      depth: 0,
+      overrideAccess: true,
+    })
+    const existingEmails = new Set<string>()
+    const existingPhones = new Set<string>()
+    const existingIdentities = new Set<string>()
+    for (const delegate of existingResult.docs as any[]) {
+      const existingEmail = text(delegate.email).toLowerCase()
+      const existingPhone = text(delegate.phone).replace(/\D/g, '')
+      if (existingEmail) existingEmails.add(existingEmail)
+      if (existingPhone) existingPhones.add(existingPhone)
+      if (existingPhone && text(delegate.fullName))
+        existingIdentities.add(`${text(delegate.fullName).toLocaleLowerCase()}|${existingPhone}`)
+    }
+
     const batchId = await getBatchId(payload, registrationId)
-    const results: Array<{ row: number; status: 'created' | 'error'; message: string; id?: string | number }> = []
+    const seenEmails = new Set<string>()
+    const seenPhones = new Set<string>()
+    const seenIdentities = new Set<string>()
+    const results: Array<{
+      row: number
+      status: 'created' | 'duplicate' | 'error'
+      message: string
+      id?: string | number
+      issues?: string[]
+    }> = []
 
     for (let index = 0; index < rows.length; index += 1) {
       const row = rows[index] ?? {}
@@ -110,23 +166,61 @@ export async function POST(request: Request) {
       try {
         if (!fullName || !gradeLevel) throw new Error('Full name and grade level are required.')
         if (email && !/^\S+@\S+\.\S+$/.test(email)) throw new Error('Email address is invalid.')
-        if (!isDelegateGender(gender)) throw new Error('Gender must be Male, Female, or Not specified.')
+        if (!isDelegateGender(gender))
+          throw new Error('Gender must be Male, Female, or Not specified.')
+
+        // Email is the hard duplicate key. Phone matches are surfaced as a warning
+        // because institutions and families may legitimately share phone numbers.
+        const phoneDigits = phone.replace(/\D/g, '')
+        const identityKey = phoneDigits ? `${fullName.toLocaleLowerCase()}|${phoneDigits}` : ''
+        if (
+          (email && (existingEmails.has(email) || seenEmails.has(email))) ||
+          (identityKey && (existingIdentities.has(identityKey) || seenIdentities.has(identityKey)))
+        ) {
+          results.push({
+            row: index + 2,
+            status: 'duplicate',
+            message:
+              'This delegate matches an existing record or an earlier row in this CSV by email or by name and phone number.',
+          })
+          continue
+        }
+        if (email) seenEmails.add(email)
+        if (identityKey) seenIdentities.add(identityKey)
 
         const organ = organs.find((item: any) => item.name.trim().toLocaleLowerCase() === organName)
-        const committee = committees.find((item: any) => item.name.trim().toLocaleLowerCase() === committeeName)
-        if (organName && !organ) throw new Error(`Organ "${text(row.organ)}" was not found or is inactive.`)
-        if (committeeName && !committee) throw new Error(`Committee "${text(row.committee)}" is not available for this event.`)
+        const committee = committees.find(
+          (item: any) => item.name.trim().toLocaleLowerCase() === committeeName,
+        )
+        const issues: string[] = []
+        if (organName && !organ)
+          issues.push(`Organ "${text(row.organ)}" was not found or is inactive.`)
+        if (committeeName && !committee)
+          issues.push(`Committee "${text(row.committee)}" is not available for this event.`)
+        if (!committeeName && committees.length > 0) issues.push('No committee was selected.')
 
         const organId = relationId(organ?.id)
         const committeeOrganId = relationId(committee?.organ)
+        let resolvedCommittee = committee
+        let resolvedOrganValue = organId ?? committeeOrganId
         if (committee && organId && String(organId) !== String(committeeOrganId)) {
-          throw new Error('The selected committee does not belong to the selected organ.')
+          issues.push('The selected committee does not belong to the selected organ.')
+          resolvedCommittee = null
+          resolvedOrganValue = organId
         }
-        const resolvedOrganValue = organId ?? committeeOrganId
         const resolvedOrganId = resolvedOrganValue == null ? undefined : Number(resolvedOrganValue)
         if (resolvedOrganId !== undefined && !Number.isInteger(resolvedOrganId)) {
-          throw new Error('The selected organ is invalid.')
+          issues.push('The selected organ is invalid.')
         }
+        if (!resolvedCommittee && !resolvedOrganId && (organName || committeeName)) {
+          issues.push('Choose a valid organ and committee.')
+        }
+
+        if (phoneDigits && (existingPhones.has(phoneDigits) || seenPhones.has(phoneDigits))) {
+          issues.push('This phone number is also used by another delegate. Please verify it.')
+        }
+        if (phoneDigits) seenPhones.add(phoneDigits)
+
         const delegateData = {
           fullName,
           email: email || undefined,
@@ -138,7 +232,9 @@ export async function POST(request: Request) {
           institution: institutionId,
           institutionName: institutionName || undefined,
           organ: resolvedOrganId,
-          committee: committee?.id,
+          committee: resolvedCommittee?.id,
+          importNeedsReview: issues.length > 0,
+          importIssues: issues.join('\n'),
           delegateState: 'pending' as const,
         }
         const createDelegate = (req?: { transactionID: string }) =>
@@ -150,25 +246,40 @@ export async function POST(request: Request) {
             ...(req ? { req } : {}),
           })
 
-        const created = committee
+        const created = resolvedCommittee
           ? await withEventCommitteeCapacity({
               payload,
               eventId,
-              committeeId: committee.id,
+              committeeId: resolvedCommittee.id,
               run: createDelegate,
             })
           : await createDelegate()
-        results.push({ row: index + 2, status: 'created', message: 'Delegate added.', id: created.id })
+        results.push({
+          row: index + 2,
+          status: 'created',
+          message: issues.length ? 'Delegate added; placement needs review.' : 'Delegate added.',
+          id: created.id,
+          ...(issues.length ? { issues } : {}),
+        })
       } catch (error) {
-        results.push({ row: index + 2, status: 'error', message: error instanceof Error ? error.message : 'Could not add this delegate.' })
+        results.push({
+          row: index + 2,
+          status: 'error',
+          message: error instanceof Error ? error.message : 'Could not add this delegate.',
+        })
       }
     }
 
-    return NextResponse.json({
-      created: results.filter((item) => item.status === 'created').length,
-      failed: results.filter((item) => item.status === 'error').length,
-      results,
-    }, { status: 200 })
+    return NextResponse.json(
+      {
+        created: results.filter((item) => item.status === 'created').length,
+        flagged: results.filter((item) => item.status === 'created' && item.issues?.length).length,
+        duplicates: results.filter((item) => item.status === 'duplicate').length,
+        failed: results.filter((item) => item.status === 'error').length,
+        results,
+      },
+      { status: 200 },
+    )
   } catch (error) {
     console.error('Bulk delegate import failed:', error)
     return NextResponse.json({ message: 'Failed to import delegates.' }, { status: 500 })

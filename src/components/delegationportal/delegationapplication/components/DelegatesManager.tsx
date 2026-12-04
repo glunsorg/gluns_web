@@ -56,7 +56,15 @@ function DelegateRow({ delegate, onEdit }: { delegate: DelegateData; onEdit: () 
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <p className="break-words text-base font-semibold text-white">{delegate.fullName}</p>
           <PaymentStatus paid={paid} />
+          {delegate.importNeedsReview && (
+            <span className="inline-flex items-center rounded-sm border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 text-xs font-medium text-amber-200">
+              Needs attention
+            </span>
+          )}
         </div>
+        {delegate.importNeedsReview && delegate.importIssues ? (
+          <p className="mt-1 whitespace-pre-line text-xs text-amber-200">{delegate.importIssues}</p>
+        ) : null}
 
         {subtitle && <p className="mt-1 break-words text-sm text-white/70">{subtitle}</p>}
 

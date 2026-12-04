@@ -26,6 +26,8 @@ export interface DelegateData {
   organ?: string | number | { id?: string | number; name?: string }
   committee?: string | number | { id?: string | number; name?: string }
   delegateState: string
+  importNeedsReview?: boolean
+  importIssues?: string
 }
 
 export interface Registration {

@@ -142,6 +142,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       committee: isLocked
         ? toRelationshipId(existing.committee)
         : toRelationshipId(body?.committee),
+      importNeedsReview: isLocked ? Boolean(existing.importNeedsReview) : false,
+      importIssues: isLocked ? existing.importIssues : '',
     }
 
     await validateOrganCommittee(payload, data.organ, data.committee)
