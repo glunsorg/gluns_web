@@ -54,7 +54,7 @@ const smtpConfigured =
 const corsOrigins = [
   process.env.NEXT_PUBLIC_CORS_ORIGIN,
   process.env.NEXT_PUBLIC_FRONTEND_URL,
-  'https://gluns-web.vercel.app',
+  'gluns-bmebdkbpcfdvafd7.southafricanorth-01.azurewebsites.net',
   'http://localhost:3000',
   'https://www.gluns.org',
 ].filter((origin): origin is string => Boolean(origin))
@@ -62,6 +62,7 @@ const corsOrigins = [
 export default buildConfig({
   admin: {
     user: Users.slug,
+
     importMap: {
       baseDir: path.resolve(dirname),
     },

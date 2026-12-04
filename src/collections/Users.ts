@@ -79,7 +79,8 @@ export const Users: CollectionConfig = {
   },
 
   access: {
-    create: () => true,
+    admin: ({ req }) => Array.isArray(req.user?.roles) && req.user.roles.includes('admin'),
+    create: ({ req }) => Array.isArray(req.user?.roles) && req.user.roles.includes('admin'),
 
     read: ({ req }: AccessArgs) => {
       if (!req.user) return false
