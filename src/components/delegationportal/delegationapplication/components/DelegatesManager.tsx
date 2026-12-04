@@ -21,7 +21,7 @@ const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#85c226]'
 
 function normalizeDelegate(
-  delegate: Partial<DelegateData> & { id?: string | number },
+  delegate: Partial<DelegateData> & { id?: string | number; phone?: string },
 ): DelegateData {
   return {
     ...delegate,
@@ -30,7 +30,7 @@ function normalizeDelegate(
     gender: delegate.gender ?? '',
     gradeLevel: delegate.gradeLevel ?? '',
     email: delegate.email ?? '',
-    phoneNumber: delegate.phoneNumber ?? '',
+    phoneNumber: delegate.phoneNumber ?? delegate.phone ?? '',
   } as DelegateData
 }
 

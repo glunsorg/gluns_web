@@ -57,6 +57,7 @@ const corsOrigins = [
   'gluns-bmebdkbpcfdvafd7.southafricanorth-01.azurewebsites.net',
   'http://localhost:3000',
   'https://www.gluns.org',
+  'https://gluns.org',
 ].filter((origin): origin is string => Boolean(origin))
 
 export default buildConfig({
